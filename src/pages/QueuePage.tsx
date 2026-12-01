@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { createPatient, fetchQueue, logout, newVisit, server, type QueueItem } from '../lib/api';
+import { createPatient, deleteEncounter, fetchQueue, logout, newVisit, server, updatePatient, type QueueItem } from '../lib/api';
 import { navigate, useHash } from '../lib/router';
 import { setTheme, toast, useUi } from '../state';
 import { Checkbox, Field, Segmented } from '../components/ui/controls';
@@ -40,17 +40,30 @@ export function TopBar({ title }: { title: string }) {
   );
 }
 
+/**
+ * Телефон к формату +998…: врачи вводят по-разному — «90 123 45 67», «998901234567», «+998 (90) 123-45-67».
+ * Пустой или только «+998» — без телефона.
+ */
+export function normalizePhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits || digits === '998') return '';
+  if (raw.trim().startsWith('+')) return `+${digits}`;
+  if (digits.length === 9) return `+998${digits}`; // местный номер без кода страны
+  return `+${digits}`;
+}
+
 function NewPatientForm({ onCreated }: { onCreated: (encId: string) => void }) {
-  const [f, setF] = useState({ fullName: '', birthDate: '', sex: 'F' as 'F' | 'M', fitzpatrick: 'II' as Patient['fitzpatrick'], phone: '+998', weightKg: 70, allergies: '', pregnant: false, consent: true });
+  const [f, setF] = useState({ fullName: '', birthDate: '', sex: 'F' as 'F' | 'M', fitzpatrick: 'II' as Patient['fitzpatrick'], phone: '+998', address: '', weightKg: 70, allergies: '', pregnant: false, consent: true });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const t = useT();
   const submit = async () => {
+    if (busy) return; // двойной клик не создаёт двух пациентов
     setBusy(true);
     setError('');
     try {
       const r = await createPatient({
-        fullName: f.fullName, birthDate: f.birthDate, sex: f.sex, fitzpatrick: f.fitzpatrick, phone: f.phone.length > 4 ? f.phone.replace(/[\s()-]/g, '') : '',
+        fullName: f.fullName, birthDate: f.birthDate, sex: f.sex, fitzpatrick: f.fitzpatrick, phone: normalizePhone(f.phone), address: f.address.trim(),
         weightKg: f.weightKg, allergies: f.allergies.split(',').map((a) => a.trim()).filter(Boolean),
         isPregnantOrLactating: f.pregnant, communicationConsent: f.consent,
       });
@@ -76,9 +89,10 @@ function NewPatientForm({ onCreated }: { onCreated: (encId: string) => void }) {
         </Field>
       </div>
       <div className="newpat__row">
-        <Field label={t('Телефон (E.164)')}><input className="input mono" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+        <Field label={t('Телефон')}><input className="input mono" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
         <Field label={t('Вес, кг')}><input className="input mono" type="number" value={f.weightKg} onChange={(e) => setF({ ...f, weightKg: Number(e.target.value) })} /></Field>
       </div>
+      <Field label={t('Адрес')}><input className="input" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} placeholder={t('Город, район, улица, дом')} /></Field>
       <Field label={t('Аллергии (через запятую)')}><input className="input" value={f.allergies} onChange={(e) => setF({ ...f, allergies: e.target.value })} placeholder={t('Лидокаин, Пенициллины')} /></Field>
       <Checkbox checked={f.pregnant} onChange={(v) => setF({ ...f, pregnant: v })}>{t('Беременность / лактация')}</Checkbox>
       <Checkbox checked={f.consent} onChange={(v) => setF({ ...f, consent: v })}>{t('Подписано ИДС на передачу документов по каналам связи')}</Checkbox>
@@ -109,6 +123,40 @@ export function QueuePage() {
     } catch (e) {
       toast(`${t('Не удалось создать визит')}: ${(e as Error).message}`, 'danger');
       setOpening(null);
+    }
+  };
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [addrEdit, setAddrEdit] = useState<{ id: string; patientId: string; value: string } | null>(null);
+  const remove = async (q: QueueItem) => {
+    const done = q.status === 'COMPLETED' || q.status === 'SIGNED';
+    const msg = done
+      ? t('Удалить {name} из очереди? Протокол этого приёма будет удалён без возможности восстановления.', { name: q.patient.fullName })
+      : t('Удалить {name} из очереди?', { name: q.patient.fullName });
+    if (!window.confirm(msg)) return;
+    setBusyId(q.id);
+    try {
+      await deleteEncounter(q.id);
+      setItems((xs) => (xs ?? []).filter((x) => x.id !== q.id));
+      toast(t('Пациент удалён из очереди'), 'success');
+    } catch (e) {
+      toast(`${t('Не удалось удалить')}: ${(e as Error).message}`, 'danger');
+    } finally {
+      setBusyId(null);
+      void load();
+    }
+  };
+  const saveAddress = async () => {
+    if (!addrEdit) return;
+    const { id, patientId, value } = addrEdit;
+    setBusyId(id);
+    try {
+      await updatePatient(patientId, { address: value.trim() });
+      setItems((xs) => (xs ?? []).map((x) => (x.patient.id === patientId ? { ...x, patient: { ...x.patient, address: value.trim() } } : x)));
+      setAddrEdit(null);
+    } catch (e) {
+      toast(`${t('Не удалось сохранить адрес')}: ${(e as Error).message}`, 'danger');
+    } finally {
+      setBusyId(null);
     }
   };
   const list = items ?? [];
@@ -148,6 +196,28 @@ export function QueuePage() {
                     {q.startedAt ? <> · {t('начат в {time}', { time: timeHHMM(q.startedAt) })}</> : null}
                     <span className="mono q-card__card"> · {q.patient.cardNumber}</span>
                   </span>
+                  {addrEdit?.id === q.id ? (
+                    <span className="q-card__addr-edit">
+                      <input
+                        className="input"
+                        autoFocus
+                        value={addrEdit.value}
+                        maxLength={300}
+                        placeholder={t('Город, район, улица, дом')}
+                        aria-label={t('Адрес')}
+                        onChange={(e) => setAddrEdit({ ...addrEdit, value: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') void saveAddress(); if (e.key === 'Escape') setAddrEdit(null); }}
+                      />
+                      <button type="button" className="v-btn v-btn--ink v-btn--sm" disabled={busyId === q.id} onClick={() => void saveAddress()}>{t('Сохранить')}</button>
+                      <button type="button" className="v-btn v-btn--soft v-btn--sm" onClick={() => setAddrEdit(null)}>{t('Отмена')}</button>
+                    </span>
+                  ) : (
+                    <button type="button" className="q-card__addr" onClick={() => setAddrEdit({ id: q.id, patientId: q.patient.id, value: q.patient.address ?? '' })} title={t('Изменить адрес')}>
+                      <Icon name="pin" size={15} />
+                      {q.patient.address ? <span>{q.patient.address}</span> : <span className="q-card__addr-add">{t('Добавить адрес')}</span>}
+                      {q.patient.address && <Icon name="pencil" size={13} />}
+                    </button>
+                  )}
                 </div>
                 <div className="q-card__tags">
                   <span className={`q-tag q-tag--${q.status.toLowerCase()}`}>{t(STATUS[q.status])}</span>
@@ -156,6 +226,10 @@ export function QueuePage() {
                   {q.diagnosis && <span className="q-tag">{q.diagnosis.length > 28 ? `${q.diagnosis.slice(0, 26)}…` : q.diagnosis}</span>}
                 </div>
                 <div className="q-card__actions">
+                  <button type="button" className="v-btn v-btn--soft q-card__del" disabled={busyId === q.id || q.status === 'SIGNED'} onClick={() => void remove(q)}
+                    title={q.status === 'SIGNED' ? t('Подписанный протокол удалить нельзя') : t('Удалить из очереди')} aria-label={`${t('Удалить из очереди')}: ${q.patient.fullName}`}>
+                    <Icon name="trash" size={18} />
+                  </button>
                   {done && (
                     <button type="button" className="v-btn v-btn--soft" disabled={!!opening} onClick={() => void repeatVisit(q.id)}>{opening === q.id ? t('Создаю визит…') : t('Повторный визит')}</button>
                   )}

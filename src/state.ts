@@ -268,6 +268,7 @@ const sig = (s: EncounterState) => JSON.stringify([s.soap, s.markers, s.billing,
 /** После загрузки визита с сервера: текущее состояние считается сохраненным. */
 export function resetAutosaveBaseline() {
   clearTimeout(timer);
+  pending = false;
   const s = encounter.get();
   lastRefs = [s.soap, s.markers, s.billing, s.docs];
   lastSig = sig(s);
@@ -278,10 +279,18 @@ const pick = (s: EncounterState): Persisted => ({
 });
 
 let inflight: Promise<void> | null = null;
+/** Есть правки, ещё не отправленные на сервер (ждут таймера автосохранения). */
+let pending = false;
+
+/** Сохранить сразу, если есть неотправленные правки (уход со страницы визита, переход к другому пациенту). */
+export async function flushPending() {
+  if (pending || inflight) await flushSave();
+}
 
 /** Сохранения выполняются строго последовательно: иначе два PATCH с одним If-Match дают 409. */
 export async function flushSave() {
   clearTimeout(timer);
+  pending = false;
   while (inflight) await inflight;
   inflight = doSave();
   try {
@@ -334,6 +343,7 @@ export function startAutosave() {
     lastSig = next;
     if (s.saveState !== 'pending' && s.saveState !== 'offline') queueMicrotask(() => encounter.set((d) => { d.saveState = 'pending'; }));
     clearTimeout(timer);
+    pending = true;
     timer = setTimeout(flushSave, server.config?.realtime === 'poll' ? 4000 : 2000); // в облаке реже: каждая запись платная
   });
 
@@ -384,6 +394,9 @@ export async function openEncounter(id: string) {
     return;
   }
   try {
+    // правки прошлого визита, ещё не ушедшие на сервер (автосохранение раз в 2–4 с), сохраняем до переключения
+    const prev = encounter.get();
+    if (autosaveStarted && prev.encounterId && prev.encounterId !== id) await flushPending().catch(() => undefined);
     const data = await fetchEncounter(id);
     encounter.replace({ ...data.encounter, saveState: 'saved', completionErrors: [] });
     media.set((m) => {

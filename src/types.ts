@@ -33,6 +33,8 @@ export interface Patient {
   activeRetinoids: boolean;
   communicationConsent: boolean;
   phone: string;
+  /** Адрес проживания (необязательно). */
+  address?: string;
   telegramLinked: boolean;
 }
 

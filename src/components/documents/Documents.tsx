@@ -74,6 +74,7 @@ function PatientHeaderA4({ state, title, verifyBase }: { state: EncounterState; 
         <div><span className="a4__k">Фототип</span>{p.fitzpatrick} по Фитцпатрику</div>
         <div className="w8"><span className="a4__k">Врач</span>{CLINIC.doctor}, {CLINIC.doctorTitle}</div>
         <div><span className="a4__k">Аллергоанамнез</span>{p.allergies.join(', ') || 'не отягощен'}</div>
+        {p.address && <div className="w8"><span className="a4__k">Адрес</span>{p.address}</div>}
       </div>
     </>
   );

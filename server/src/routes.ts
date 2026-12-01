@@ -176,7 +176,7 @@ export function registerRoutes() {
         const p = findPatient(e.patientId);
         return {
           id: e.id, status: e.status, appointmentType: e.appointmentType, startedAt: e.startedAt, updatedAt: e.updatedAt,
-          patient: { id: p.id, fullName: p.fullName, sex: p.sex, age: formatAge(p.birthDate), cardNumber: p.cardNumber, allergies: p.allergies, isPregnantOrLactating: p.isPregnantOrLactating },
+          patient: { id: p.id, fullName: p.fullName, sex: p.sex, age: formatAge(p.birthDate), cardNumber: p.cardNumber, allergies: p.allergies, isPregnantOrLactating: p.isPregnantOrLactating, address: p.address ?? '', phone: p.phone ?? '' },
           diagnosis: e.soap.assessment.primaryDiagnosis.icd10Code ? `${e.soap.assessment.primaryDiagnosis.icd10Code} ${e.soap.assessment.primaryDiagnosis.icd10Name}` : '',
         };
       });
@@ -187,12 +187,15 @@ export function registerRoutes() {
     const b = await readJson<Partial<Patient> & { allergiesText?: string }>(req);
     if (!b.fullName?.trim() || !b.birthDate) throw new HttpError(422, 'Укажите ФИО и дату рождения');
     if (b.phone && !/^\+[1-9]\d{7,14}$/.test(b.phone)) throw new HttpError(422, 'Телефон в формате E.164: +79991234567');
-    const seq = String(db().patients.length + 9200).padStart(5, '0');
+    // номер карты — следующий после самого большого (после удаления пациента номера не повторяются)
+    const maxSeq = db().patients.reduce((m, p) => Math.max(m, Number(/\/(\d+)$/.exec(p.cardNumber)?.[1] ?? 0)), 9200 + db().patients.length - 1);
+    const seq = String(maxSeq + 1).padStart(5, '0');
     const patient: Patient = {
       id: newId('pat'), fullName: b.fullName.trim(), sex: b.sex === 'M' ? 'M' : 'F', birthDate: b.birthDate,
       cardNumber: `АК-${new Date().getFullYear()}/${seq}`, fitzpatrick: b.fitzpatrick ?? 'II', weightKg: Number(b.weightKg) || 70,
       allergies: b.allergies ?? [], isPregnantOrLactating: !!b.isPregnantOrLactating, activeRetinoids: !!b.activeRetinoids,
       communicationConsent: !!b.communicationConsent, phone: b.phone ?? '', telegramLinked: false, telegramChatId: null, maxUserId: null,
+      address: typeof b.address === 'string' ? b.address.trim().slice(0, 300) : '',
     };
     db().patients.push(patient);
     const now = new Date().toISOString();
@@ -215,8 +218,29 @@ export function registerRoutes() {
     const b = await readJson<Partial<Patient>>(req);
     const allowed: (keyof Patient)[] = ['weightKg', 'communicationConsent', 'isPregnantOrLactating', 'activeRetinoids', 'allergies', 'phone', 'fitzpatrick'];
     allowed.forEach((k) => { if (b[k] !== undefined) (p as unknown as Record<string, unknown>)[k] = b[k]; });
+    if (b.address !== undefined) p.address = String(b.address ?? '').trim().slice(0, 300);
     saveDb();
     json(res, 200, p);
+  });
+
+  // Удалить пациента из очереди: визит; если других визитов у пациента нет — и саму карту (добавлен по ошибке).
+  // Подписанный протокол и оплаченный счёт не удаляются.
+  route('DELETE', '/api/v1/encounters/:id', (req, res) => {
+    const e = findEncounter(req.params.id);
+    if (e.status === 'SIGNED') throw new HttpError(423, 'Протокол подписан — его нельзя удалить');
+    if (e.billing.status === 'PAID') throw new HttpError(423, 'Счёт по визиту уже оплачен — визит нельзя удалить');
+    const d = db();
+    d.encounters = d.encounters.filter((x) => x.id !== e.id);
+    d.media = d.media.filter((m) => m.encounterId !== e.id);
+    const patientGone = !d.encounters.some((x) => x.patientId === e.patientId);
+    if (patientGone) {
+      d.patients = d.patients.filter((p) => p.id !== e.patientId);
+      d.media = d.media.filter((m) => m.patientId !== e.patientId);
+    }
+    saveDb();
+    audit('DELETE_ENCOUNTER', e.id, req.ip);
+    if (patientGone) audit('DELETE_PATIENT', e.patientId, req.ip);
+    json(res, 200, { ok: true, patientDeleted: patientGone });
   });
 
   route('POST', '/api/v1/encounters/:id/new-visit', (req, res) => {

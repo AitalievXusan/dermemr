@@ -94,12 +94,14 @@ export interface QueueItem {
   startedAt: number | null;
   updatedAt: string;
   diagnosis: string;
-  patient: { id: string; fullName: string; sex: 'F' | 'M'; age: string; cardNumber: string; allergies: string[]; isPregnantOrLactating: boolean };
+  patient: { id: string; fullName: string; sex: 'F' | 'M'; age: string; cardNumber: string; allergies: string[]; isPregnantOrLactating: boolean; address?: string; phone?: string };
 }
 export const fetchQueue = () => req<QueueItem[]>('GET', '/api/v1/encounters');
 export const fetchPatients = () => req<{ id: string; fullName: string; cardNumber: string; age: string }[]>('GET', '/api/v1/patients');
 export const createPatient = (p: Partial<Patient>) => req<{ patientId: string; encounterId: string }>('POST', '/api/v1/patients', p);
 export const newVisit = (encounterId: string) => req<{ encounterId: string }>('POST', `/api/v1/encounters/${encounterId}/new-visit`);
+/** Удалить визит из очереди (и карту пациента, если других визитов нет). */
+export const deleteEncounter = (encounterId: string) => req<{ ok: boolean; patientDeleted: boolean }>('DELETE', `/api/v1/encounters/${encodeURIComponent(encounterId)}`);
 export const updatePatient = (id: string, patch: Partial<Patient>) =>
   server.online ? req<Patient>('PATCH', `/api/v1/patients/${id}`, patch) : Promise.resolve(patch as Patient);
 
@@ -110,7 +112,18 @@ export interface EncounterPayload {
   isotretinoinHistoryMg: number;
   updatedAt: string;
 }
-export const fetchEncounter = (id: string) => req<EncounterPayload>('GET', `/api/v1/encounters/${id}`);
+/** Визит с сервера. Только что созданный визит в облаке может появиться не сразу — несколько повторов. */
+export async function fetchEncounter(id: string): Promise<EncounterPayload> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await req<EncounterPayload>('GET', `/api/v1/encounters/${encodeURIComponent(id)}`);
+    } catch (e) {
+      const retry = e instanceof ApiError ? e.status === 404 || e.status === 409 || e.status >= 500 : true;
+      if (!retry || attempt >= 3) throw e;
+      await delay(400 * (attempt + 1));
+    }
+  }
+}
 
 let mockVersion = 14;
 /** PATCH /draft c If-Match (optimistic locking). */

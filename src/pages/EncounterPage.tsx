@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { flushSave, openEncounter, ui, useEnc, useUi } from '../state';
+import { flushPending, flushSave, openEncounter, ui, useEnc, useUi } from '../state';
 import { server } from '../lib/api';
 import { StickyHeader } from '../components/header/StickyHeader';
 import { BodyMap } from '../components/left/BodyMap';
@@ -66,6 +66,8 @@ export function EncounterPage({ id, onDayHospital }: { id: string; onDayHospital
   useEffect(() => {
     void openEncounter(id);
     setStep(readStep(id));
+    // уход к очереди или другому пациенту: последние правки не ждут таймера автосохранения
+    return () => { void flushPending().catch(() => undefined); };
   }, [id]);
 
   const goStep = (i: number) => {

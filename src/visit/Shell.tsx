@@ -42,6 +42,7 @@ export function VisitTopbar({ onHistory }: { onHistory: () => void }) {
         <h1 className="v-top__name">{p.fullName}</h1>
         <span className="v-top__meta">
           {tr(p.sex === 'F' ? tr('Ж') : tr('М'))} · {ageText(formatAge(p.birthDate))} · {tr(type === 'PRIMARY' ? tr('первичный приём') : type === 'TELEMEDICINE' ? tr('телемедицина') : tr('повторный приём'))}
+          {p.address ? <> · <span className="v-top__addr">{p.address}</span></> : null}
         </span>
       </div>
       <div className="v-top__alerts">

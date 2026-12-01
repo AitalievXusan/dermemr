@@ -280,6 +280,14 @@
 .q-card__name { font-family: var(--font-serif); font-size: 22px; font-weight: 600; line-height: 1.2; }
 .q-card__meta { font-size: 15px; color: var(--text-muted); }
 .q-card__card { font-size: 13px; }
+.q-card__addr { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 2px 8px 2px 4px; margin-left: -4px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; font: inherit; font-size: 14px; color: var(--text-secondary); text-align: left; }
+.q-card__addr span { overflow-wrap: anywhere; }
+.q-card__addr:hover { background: var(--bg-surface-secondary); color: var(--text-primary); }
+.q-card__addr-add { text-decoration: underline; text-underline-offset: 3px; }
+.q-card__addr-edit { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.q-card__addr-edit .input { flex: 1 1 260px; min-width: 0; height: 38px; }
+.q-card__del { color: var(--text-secondary); }
+.q-card__del:hover:not(:disabled) { color: var(--status-danger, #b42318); }
 .q-card__tags { grid-area: tags; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .q-card__actions { grid-area: act; display: flex; gap: 10px; justify-content: flex-end; }
 .q-tag { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--bg-surface-secondary); color: var(--text-primary); font-size: 15px; white-space: nowrap; }

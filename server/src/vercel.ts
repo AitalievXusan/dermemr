@@ -76,8 +76,8 @@ async function remoteEtag(): Promise<string> {
   }
 }
 
-async function loadRemote(readOnly: boolean): Promise<{ json: string; etag: string }> {
-  if (readOnly && cache && Date.now() - cache.checkedAt < READ_TTL_MS) return cache;
+async function loadRemote(readOnly: boolean): Promise<{ json: string; etag: string; fromTtl?: boolean }> {
+  if (readOnly && cache && Date.now() - cache.checkedAt < READ_TTL_MS) return { ...cache, fromTtl: true };
   const etag = await remoteEtag();
   if (cache && cache.etag === etag) {
     cache.checkedAt = Date.now();
@@ -171,6 +171,10 @@ async function handle(raw: IncomingMessage, out: ServerResponse, body: Buffer, u
       }
       await finished(res);
     });
+
+    // Копия базы без сверки версии могла устареть: запись (новый пациент, визит, курс) сделал другой
+    // экземпляр функции. «Не найдено» по такой копии — повтор со свежей базой, а не ошибка у врача.
+    if (remote.fromTtl && res.statusCode === 404) continue;
 
     if (ctx.dirty) {
       try {
