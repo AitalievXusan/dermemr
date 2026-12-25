@@ -6,6 +6,7 @@ import type {
   Channel, DeliveryStatus, DocsSelection, EncounterState, GeneratedDoc, HistoryItem, Marker, Patient, PreviousVisit, ProcedureItem, Soap,
 } from '../../src/types';
 import type { DayCourse } from '../../src/data/dayHospital';
+import type { Invoice, InvoiceSettings } from '../../src/data/invoice';
 
 // Встроенное JSON-хранилище для локального запуска (одна клиника, один компьютер).
 // Структура повторяет таблицы SPEC §2.1; для продакшена — server/db/schema.sql (PostgreSQL).
@@ -101,6 +102,10 @@ export interface DbShape {
   dayCourses?: DayCourse[];
   /** Свои шаблоны дневного стационара: «нозология:форма» → строки листа. */
   dayTemplates?: Record<string, import('../../src/data/nosologies').CustomTemplate>;
+  /** Счета на оплату (в старых db.json этих полей нет). */
+  invoices?: Invoice[];
+  invoiceSeq?: number;
+  invoiceSettings?: InvoiceSettings;
   /** Облачный режим: журнал событий для опроса вместо WebSocket. */
   events?: { seq: number; room: string; type: string; payload: unknown; at: number }[];
 }

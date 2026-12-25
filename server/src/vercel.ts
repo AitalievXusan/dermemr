@@ -13,11 +13,13 @@ import { seedDb } from './seed';
 import { dispatch, json, readBody, type Req } from './http';
 import { applyStoredDictionaries, registerRoutes } from './routes';
 import { registerDayHospitalRoutes } from './dayHospital';
+import { registerInvoiceRoutes } from './invoices';
 import { guard, registerAuthRoutes } from './auth';
 import { setFileStore, type FileKind } from './storage';
 
 registerRoutes();
 registerDayHospitalRoutes();
+registerInvoiceRoutes();
 registerAuthRoutes();
 
 const DB_PATH = 'db/db.json';

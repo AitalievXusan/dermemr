@@ -9,6 +9,7 @@ import { dispatch, json, sendFile, serveStatic, type Req } from './http';
 import { attachRealtime } from './realtime';
 import { applyStoredDictionaries, registerRoutes } from './routes';
 import { registerDayHospitalRoutes } from './dayHospital';
+import { registerInvoiceRoutes } from './invoices';
 import { guard, registerAuthRoutes } from './auth';
 import { startPollers, channelMode } from './gateways';
 import { browserPath, closePdfEngine, warmUpPdfEngine } from './pdf';
@@ -17,6 +18,7 @@ loadDb(seedDb);
 applyStoredDictionaries();
 registerRoutes();
 registerDayHospitalRoutes();
+registerInvoiceRoutes();
 registerAuthRoutes();
 
 const GUIDELINES_DIR = resolve(ROOT, 'guidelines');

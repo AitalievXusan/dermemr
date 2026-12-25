@@ -317,3 +317,7 @@
 .pricecell__note { font-family: var(--font-sans); font-size: 12px; line-height: 1.3; color: var(--text-muted); max-width: 140px; white-space: normal; text-align: right; }
 
 @media (max-width: 1360px) { .v-top__hist > span { display: none; } }
+
+/* Пять разделов в верхнем меню: на узких экранах отступы меньше, ниже — перенос */
+@media (max-width: 1240px) { .topbar__nav a { padding: 10px; white-space: nowrap; } .topbar { padding-left: 20px; padding-right: 20px; } }
+@media (max-width: 1120px) { .topbar { flex-wrap: wrap; } .topbar__nav { flex-wrap: wrap; } }

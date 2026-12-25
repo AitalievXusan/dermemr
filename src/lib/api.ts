@@ -1,5 +1,6 @@
 // Клиент API (SPEC §3). Если сервер недоступен (например, запущен только `vite`),
 // приложение работает в демо-режиме на локальных данных — с теми же сценариями.
+import type { Invoice, InvoiceInput, InvoiceSettings } from '../data/invoice';
 import type { Channel, DeliveryStatus, EncounterState, GeneratedDoc, Patient } from '../types';
 import type { CdssAlert } from './cdss';
 import { checkDrug } from './cdss';
@@ -97,7 +98,22 @@ export interface QueueItem {
   patient: { id: string; fullName: string; sex: 'F' | 'M'; age: string; cardNumber: string; allergies: string[]; isPregnantOrLactating: boolean; address?: string; phone?: string };
 }
 export const fetchQueue = () => req<QueueItem[]>('GET', '/api/v1/encounters');
-export const fetchPatients = () => req<{ id: string; fullName: string; cardNumber: string; age: string }[]>('GET', '/api/v1/patients');
+export interface PatientBrief { id: string; fullName: string; cardNumber: string; age: string; birthDate?: string; sex?: 'F' | 'M'; phone?: string; address?: string }
+export const fetchPatients = () => req<PatientBrief[]>('GET', '/api/v1/patients');
+
+// ---------- счета на оплату ----------
+let lastInvoice: Invoice | null = null; // только что сохранённый счёт: печать открывается сразу, без повторного запроса
+const keep = (i: Invoice) => { lastInvoice = i; return i; };
+export const fetchInvoices = () => req<{ settings: InvoiceSettings; invoices: Invoice[] }>('GET', '/api/v1/invoices');
+export const getInvoice = async (id: string) => (lastInvoice?.id === id ? lastInvoice : req<Invoice>('GET', `/api/v1/invoices/${encodeURIComponent(id)}`));
+export const saveInvoice = async (id: string | null, body: InvoiceInput) =>
+  keep(await (id ? req<Invoice>('PUT', `/api/v1/invoices/${encodeURIComponent(id)}`, body) : req<Invoice>('POST', '/api/v1/invoices', body)));
+export const deleteInvoice = async (id: string) => {
+  await req('DELETE', `/api/v1/invoices/${encodeURIComponent(id)}`);
+  if (lastInvoice?.id === id) lastInvoice = null;
+};
+export const saveInvoiceSettings = (s: InvoiceSettings) => req<InvoiceSettings>('PUT', '/api/v1/invoice-settings', s);
+
 export const createPatient = (p: Partial<Patient>) => req<{ patientId: string; encounterId: string }>('POST', '/api/v1/patients', p);
 export const newVisit = (encounterId: string) => req<{ encounterId: string }>('POST', `/api/v1/encounters/${encounterId}/new-visit`);
 /** Удалить визит из очереди (и карту пациента, если других визитов нет). */
