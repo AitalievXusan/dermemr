@@ -89,7 +89,9 @@ export function serveStatic(distDir: string, req: Req, res: ServerResponse): boo
   if (!file.startsWith(distDir)) return false;
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(distDir, 'index.html');
   if (!existsSync(file)) return false;
-  sendFile(res, file, { cache: req.path.startsWith('/assets/') });
+  // шрифты нужны и документам, открытым вне программы (PDF, файл у пациента)
+  if (req.path.startsWith('/fonts/')) res.setHeader('Access-Control-Allow-Origin', '*');
+  sendFile(res, file, { cache: /^\/(assets|fonts)\//.test(req.path) });
   return true;
 }
 

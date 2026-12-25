@@ -21,7 +21,7 @@ export function OutputDocs() {
           <Checkbox checked={docs.attachDermatoscopy} disabled={!docs.summary} onChange={(v) => set('attachDermatoscopy', v)}>{tr('Приложить снимки дерматоскопии')}</Checkbox>
         </div>
         <Checkbox checked={docs.prescriptions && hasRx} disabled={!hasRx} onChange={(v) => set('prescriptions', v)}>
-          {tr('Рецепты (107-1/у, прописи)')}{!hasRx && <span className="muted"> {tr('— нет рецептурных')}</span>}
+          {tr('Рецепты')}{!hasRx && <span className="muted"> {tr('— нет рецептурных')}</span>}
         </Checkbox>
         <Checkbox checked={docs.memo} onChange={(v) => set('memo', v)}>{tr('Памятка пациента')}</Checkbox>
         <Checkbox checked={docs.estimate} onChange={(v) => set('estimate', v)}>{tr('Смета рекомендованных услуг')}</Checkbox>
@@ -29,7 +29,7 @@ export function OutputDocs() {
       <button type="button" className="btn btn--accent btn--block btn--tall" onClick={() => ui.set((u) => { u.docsModalOpen = true; })}>
         <Icon name="fileText" /> {tr('Сформировать документы')}
       </button>
-      <p className="panel__hint">
+      <p className="panel__note">
         {tr('ИДС на электронные каналы')}:{' '}
         {state.patient.communicationConsent ? <span className="ok">{tr('подписано')}</span> : <span className="danger">{tr('не подписано')}</span>}
       </p>

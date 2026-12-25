@@ -56,7 +56,7 @@ export function LabsCard({ protocol }: { protocol: Guideline[] }) {
             <li key={d.n} className="v-lab">
               <button type="button" className="v-box" aria-label={tr('Добавить: {name}', { name: d.n })} onClick={() => addStd(d.n)} />
               <span className="v-lab__name">{d.n}</span>
-              <Tag tone="neutral">{d.sp ? tr('спец. уровень') : tr('стандарт')}</Tag>
+              <span className="v-lab__tag"><Tag tone="neutral">{d.sp ? tr('спец. уровень') : tr('стандарт')}</Tag></span>
               <span className="v-lab__price mono">{pr ? priceLabel(pr) : '—'}</span>
             </li>
           );

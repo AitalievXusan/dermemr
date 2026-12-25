@@ -5,7 +5,7 @@ export interface DrugEntry {
   inn: string;
   groups: string[];
   teratogenic?: boolean;
-  rx?: boolean; // рецептурный → активирует бланк 107-1/у
+  rx?: boolean; // рецептурный → печатается бланк рецепта
   route: 'topical' | 'systemic' | 'local_anesthetic';
 }
 

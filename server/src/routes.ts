@@ -10,6 +10,7 @@ import { browserPath, htmlToPdf } from './pdf';
 import { DOC_TITLES, docTypesFor, renderDocHtml, type DocType } from './render';
 import { channelMode, onWhatsAppStatus, runDelivery } from './gateways';
 import { mobileUploadPage, verifyPage } from './pages';
+import { testsToDo } from '../../src/lib/documents';
 import { qrSvg } from '../../src/lib/qr';
 import { checkDrug } from '../../src/lib/cdss';
 import { findDrug } from '../../src/data/drugs';
@@ -18,7 +19,8 @@ import { findPrice, PRICE_LIST_VERSION } from '../../src/data/priceList';
 import { createEmptySoap } from '../../src/data/mockEncounter';
 import { verificationHash, CLINIC } from '../../src/components/documents/Documents';
 import { formatAge } from '../../src/lib/calculators';
-import type { Channel, EncounterState, HistoryItem, Patient } from '../../src/types';
+import type { Channel, EncounterState, HistoryItem, Patient, VisitDoctor } from '../../src/types';
+import { invoiceSettings } from './invoices';
 import type { MediaItem } from '../../src/components/left/media';
 
 // ---------- помощники ----------
@@ -92,6 +94,7 @@ export function buildState(e: EncounterRec): EncounterState {
   const patient = findPatient(e.patientId);
   return {
     encounterId: e.id,
+    doctor: e.doctor ?? null,
     appointmentType: e.appointmentType,
     history: historyFor(e),
     previousVisit: previousFor(e),
@@ -146,7 +149,42 @@ async function storeMedia(buf: Buffer, declaredMime: string | undefined, e: Enco
   return rec;
 }
 
+/** Новый визит с пустым протоколом. Первичному сразу добавляется консультация из прайса. */
+function blankEncounter(patientId: string, appointmentType: EncounterRec['appointmentType']): EncounterRec {
+  const now = new Date().toISOString();
+  const soap = createEmptySoap();
+  const consult = appointmentType === 'PRIMARY' ? findPrice('B01.008.001') : undefined;
+  if (consult) soap.plan.proceduresAndLabs.push({ id: newId('pr'), serviceCode: consult.code, name: consult.name, category: 'RENDERED', quantity: 1, unitPrice: consult.price, source: 'MANUAL' });
+  return {
+    id: newId('enc'), patientId, doctorId: '', doctor: null, appointmentType, status: 'WAITING', startedAt: null,
+    completedAt: null, draftVersion: 1, soap, markers: [], billing: { status: 'DRAFT', payerType: 'CASH', discountPercent: 0, sentAt: null },
+    docs: { summary: true, attachDermatoscopy: true, prescriptions: true, memo: true, estimate: false }, previousVisit: null, createdAt: now, updatedAt: now,
+  };
+}
+
+/** Врач из списка клиники: только имя и специальность, без лишних полей. */
+function cleanDoctor(v: unknown): VisitDoctor | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const s = (x: unknown) => (typeof x === 'string' ? x.trim().slice(0, 120) : '');
+  return s(o.name) ? { id: s(o.id), name: s(o.name), title: s(o.title) } : null;
+}
+
+/** Последний визит пациента: по нему врач находит прежних пациентов и начинает повторный приём. */
+function lastVisitOf(patientId: string) {
+  let last: EncounterRec | null = null;
+  for (const e of db().encounters) if (e.patientId === patientId && (!last || e.createdAt > last.createdAt)) last = e;
+  if (!last) return null;
+  const d = last.soap.assessment.primaryDiagnosis;
+  return { encounterId: last.id, status: last.status, date: (last.completedAt ?? last.createdAt).slice(0, 10), diagnosis: d.icd10Code ? `${d.icd10Code} ${d.icd10Name}` : '' };
+}
+
 // ---------- маршруты ----------
+// данные пациента, от которых зависят дозы и проверка назначений: ничего не додумываем — нет значения, значит пусто
+const cleanWeight = (v: unknown) => { const n = Number(v); return n > 0 && n <= 400 ? Math.round(n * 10) / 10 : 0; };
+const cleanPhototype = (v: unknown): Patient['fitzpatrick'] => (['I', 'II', 'III', 'IV', 'V', 'VI'].includes(String(v)) ? (v as Patient['fitzpatrick']) : '');
+const cleanAllergies = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map((x) => String(x).trim().slice(0, 100)).filter(Boolean))].slice(0, 30) : []);
+
 export function registerRoutes() {
   route('GET', '/api/v1/health', (_req, res) => json(res, 200, { ok: true, app: 'dermemr' }));
 
@@ -175,7 +213,7 @@ export function registerRoutes() {
       .map((e) => {
         const p = findPatient(e.patientId);
         return {
-          id: e.id, status: e.status, appointmentType: e.appointmentType, startedAt: e.startedAt, updatedAt: e.updatedAt,
+          id: e.id, status: e.status, appointmentType: e.appointmentType, startedAt: e.startedAt, createdAt: e.createdAt, updatedAt: e.updatedAt, doctor: e.doctor?.name ?? '',
           patient: { id: p.id, fullName: p.fullName, sex: p.sex, age: formatAge(p.birthDate), cardNumber: p.cardNumber, allergies: p.allergies, isPregnantOrLactating: p.isPregnantOrLactating, address: p.address ?? '', phone: p.phone ?? '' },
           diagnosis: e.soap.assessment.primaryDiagnosis.icd10Code ? `${e.soap.assessment.primaryDiagnosis.icd10Code} ${e.soap.assessment.primaryDiagnosis.icd10Name}` : '',
         };
@@ -192,21 +230,13 @@ export function registerRoutes() {
     const seq = String(maxSeq + 1).padStart(5, '0');
     const patient: Patient = {
       id: newId('pat'), fullName: b.fullName.trim(), sex: b.sex === 'M' ? 'M' : 'F', birthDate: b.birthDate,
-      cardNumber: `АК-${new Date().getFullYear()}/${seq}`, fitzpatrick: b.fitzpatrick ?? 'II', weightKg: Number(b.weightKg) || 70,
-      allergies: b.allergies ?? [], isPregnantOrLactating: !!b.isPregnantOrLactating, activeRetinoids: !!b.activeRetinoids,
+      cardNumber: `АК-${new Date().getFullYear()}/${seq}`, fitzpatrick: cleanPhototype(b.fitzpatrick), weightKg: cleanWeight(b.weightKg),
+      allergies: cleanAllergies(b.allergies), isPregnantOrLactating: !!b.isPregnantOrLactating, activeRetinoids: !!b.activeRetinoids,
       communicationConsent: !!b.communicationConsent, phone: b.phone ?? '', telegramLinked: false, telegramChatId: null, maxUserId: null,
       address: typeof b.address === 'string' ? b.address.trim().slice(0, 300) : '',
     };
     db().patients.push(patient);
-    const now = new Date().toISOString();
-    const soap = createEmptySoap();
-    const consult = findPrice('B01.008.001');
-    if (consult) soap.plan.proceduresAndLabs.push({ id: newId('pr'), serviceCode: consult.code, name: consult.name, category: 'RENDERED', quantity: 1, unitPrice: consult.price, source: 'MANUAL' });
-    const enc: EncounterRec = {
-      id: newId('enc'), patientId: patient.id, doctorId: 'doc_sokolova', appointmentType: 'PRIMARY', status: 'WAITING', startedAt: null,
-      completedAt: null, draftVersion: 1, soap, markers: [], billing: { status: 'DRAFT', payerType: 'CASH', discountPercent: 0, sentAt: null },
-      docs: { summary: true, attachDermatoscopy: true, prescriptions: true, memo: true, estimate: false }, previousVisit: null, createdAt: now, updatedAt: now,
-    };
+    const enc = blankEncounter(patient.id, 'PRIMARY');
     db().encounters.push(enc);
     saveDb();
     audit('CREATE_PATIENT', patient.id, req.ip);
@@ -216,6 +246,9 @@ export function registerRoutes() {
   route('PATCH', '/api/v1/patients/:id', async (req, res) => {
     const p = findPatient(req.params.id);
     const b = await readJson<Partial<Patient>>(req);
+    if (b.weightKg !== undefined) b.weightKg = cleanWeight(b.weightKg);
+    if (b.fitzpatrick !== undefined) b.fitzpatrick = cleanPhototype(b.fitzpatrick);
+    if (b.allergies !== undefined) b.allergies = cleanAllergies(b.allergies);
     const allowed: (keyof Patient)[] = ['weightKg', 'communicationConsent', 'isPregnantOrLactating', 'activeRetinoids', 'allergies', 'phone', 'fitzpatrick'];
     allowed.forEach((k) => { if (b[k] !== undefined) (p as unknown as Record<string, unknown>)[k] = b[k]; });
     if (b.address !== undefined) p.address = String(b.address ?? '').trim().slice(0, 300);
@@ -247,11 +280,26 @@ export function registerRoutes() {
     // повторный прием того же пациента
     const prev = findEncounter(req.params.id);
     const now = new Date().toISOString();
-    const enc: EncounterRec = { ...structuredClone(prev), id: newId('enc'), appointmentType: 'FOLLOW_UP', status: 'WAITING', startedAt: null, completedAt: null, draftVersion: 1, soap: createEmptySoap(), markers: [], billing: { status: 'DRAFT', payerType: 'CASH', discountPercent: 0, sentAt: null }, createdAt: now, updatedAt: now };
+    const enc: EncounterRec = { ...structuredClone(prev), id: newId('enc'), doctor: null, appointmentType: 'FOLLOW_UP', status: 'WAITING', startedAt: null, completedAt: null, draftVersion: 1, soap: createEmptySoap(), markers: [], billing: { status: 'DRAFT', payerType: 'CASH', discountPercent: 0, sentAt: null }, createdAt: now, updatedAt: now };
     db().encounters.push(enc);
     saveDb();
     json(res, 201, { encounterId: enc.id });
   });
+
+  // Повторный приём пациента из базы (его прошлый визит мог быть в любой день)
+  route('POST', '/api/v1/patients/:id/new-visit', (req, res) => {
+    const p = findPatient(req.params.id);
+    const open = db().encounters.find((e) => e.patientId === p.id && !isDone(e));
+    if (open) return json(res, 200, { encounterId: open.id }); // пациент уже в очереди — второй визит не создаём
+    const enc = blankEncounter(p.id, db().encounters.some((e) => e.patientId === p.id) ? 'FOLLOW_UP' : 'PRIMARY');
+    db().encounters.push(enc);
+    saveDb();
+    audit('NEW_VISIT', enc.id, req.ip);
+    json(res, 201, { encounterId: enc.id });
+  });
+
+  // Врачи клиники (список и специальности — из настроек раздела «Анализы / Счёт»)
+  route('GET', '/api/v1/doctors', (_req, res) => json(res, 200, invoiceSettings().doctors));
 
   route('GET', '/api/v1/encounters/:id', (req, res) => {
     const e = findEncounter(req.params.id);
@@ -271,6 +319,7 @@ export function registerRoutes() {
     if (b.soap) e.soap = b.soap;
     if (b.markers) e.markers = b.markers;
     if (b.docs) e.docs = b.docs;
+    if (b.doctor !== undefined) e.doctor = cleanDoctor(b.doctor);
     if (b.billing) {
       const wasSent = e.billing.status !== 'DRAFT';
       e.billing = { ...e.billing, payerType: b.billing.payerType, discountPercent: b.billing.discountPercent };
@@ -370,7 +419,7 @@ export function registerRoutes() {
     if (!t) throw new HttpError(401, 'Токен недействителен или истек');
     const e = findEncounter(t.e);
     const p = findPatient(e.patientId);
-    json(res, 200, { patient: initials(p.fullName), doctor: CLINIC.doctor, markers: e.markers.map((m) => ({ id: m.id, number: m.number, label: m.anatomyLabel })) });
+    json(res, 200, { patient: initials(p.fullName), doctor: e.doctor?.name ?? '', markers: e.markers.map((m) => ({ id: m.id, number: m.number, label: m.anatomyLabel })) });
   });
 
   route('POST', '/api/v1/media/mobile-upload', async (req, res) => {
@@ -437,7 +486,7 @@ export function registerRoutes() {
     const started = Date.now();
     // A4 и Mobile рендерятся параллельно в одном экземпляре Chromium (SPEC §7.1: ≤ 3 с)
     const results = await Promise.all((docTypesFor(state) as DocType[]).map(async (type) => {
-      const page = renderDocHtml(type, state, photos, config.publicUrl);
+      const page = renderDocHtml(type, state, photos, config.publicUrl, engine === 'pdf' ? `http://127.0.0.1:${config.port}` : config.publicUrl);
       let format: 'pdf' | 'html' = engine;
       let buf: Buffer;
       if (engine === 'pdf') {
@@ -446,7 +495,7 @@ export function registerRoutes() {
         } catch (err) {
           console.warn('[pdf] fallback to HTML:', (err as Error).message);
           format = 'html';
-          buf = Buffer.from(page);
+          buf = Buffer.from(renderDocHtml(type, state, photos, config.publicUrl));
         }
       } else buf = Buffer.from(page);
       return { type, format, buf };
@@ -460,6 +509,8 @@ export function registerRoutes() {
       db().documents.push(rec);
       generated.push(rec);
     }
+    // в личном кабинете остаётся последняя версия документов приёма, а не ссылки на заменённые файлы
+    for (const r of db().portal) if (r.encounterId === e.id) r.documentIds = generated.map((d) => d.id);
     saveDb();
     audit('GENERATE_DOCUMENTS', e.id, req.ip);
     json(res, 200, {
@@ -487,7 +538,7 @@ export function registerRoutes() {
     html(res, 200, verifyPage({
       patient: p ? initials(p.fullName) : '—',
       date: e ? new Date(e.startedAt ?? e.createdAt).toLocaleDateString('ru-RU') : '—',
-      doctor: CLINIC.doctor,
+      doctor: e?.doctor?.name || '—',
       docs: docs.map((d) => DOC_TITLES[d.docType].replace(/_/g, ' ')),
       hash: req.params.hash,
     }));
@@ -550,7 +601,7 @@ export function registerRoutes() {
         publishedAt: r.publishedAt,
         diagnosis: e ? `${e.soap.assessment.primaryDiagnosis.icd10Code} ${e.soap.assessment.primaryDiagnosis.icd10Name}` : '',
         followUpDays: e?.soap.plan.followUpDays,
-        prescribed: e?.soap.plan.proceduresAndLabs.filter((x) => x.category === 'PRESCRIBED').map((x) => x.name) ?? [],
+        prescribed: e ? testsToDo(e) : [],
         documents: db().documents.filter((d) => r.documentIds.includes(d.id)).map((d) => ({ id: d.id, docType: d.docType, title: DOC_TITLES[d.docType].replace(/_/g, ' '), url: docUrl(d), format: d.format })),
       };
     });
@@ -568,7 +619,7 @@ export function registerRoutes() {
   });
 
   route('GET', '/api/v1/patients', (_req, res) =>
-    json(res, 200, db().patients.map((p) => ({ id: p.id, fullName: p.fullName, cardNumber: p.cardNumber, age: formatAge(p.birthDate), birthDate: p.birthDate, sex: p.sex, phone: p.phone, address: p.address ?? '' }))),
+    json(res, 200, db().patients.map((p) => ({ lastVisit: lastVisitOf(p.id), id: p.id, fullName: p.fullName, cardNumber: p.cardNumber, age: formatAge(p.birthDate), birthDate: p.birthDate, sex: p.sex, phone: p.phone, address: p.address ?? '' }))),
   );
 }
 

@@ -12,6 +12,11 @@ export interface DayStep {
   form?: string;
 }
 
+/** «На бляшки туловища. Тонким слоем, не втирая. Курс 28 дн.» */
+const sentences = (...parts: (string | undefined | false)[]) =>
+  parts.map((x) => (x || '').trim().replace(/\.$/, '')).filter(Boolean).map((x) => `${x[0].toUpperCase()}${x.slice(1)}.`).join(' ');
+const lower = (s: string) => (/^[А-ЯЁ][а-яё]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+
 const CARE_ORDER = (step: string) => {
   const s = step.toLowerCase();
   if (s.includes('очищ')) return 0;
@@ -34,7 +39,7 @@ export function groupByTimeOfDay(state: EncounterState): Record<TimeSlot, DaySte
         kind: 'topical',
         title: t.drugName,
         form: t.form,
-        detail: [t.applicationZone, t.method, t.durationDays ? `курс ${t.durationDays} дн.` : ''].filter(Boolean).join(' · '),
+        detail: sentences(t.applicationZone, t.method, !!t.durationDays && `курс ${t.durationDays} дн`),
         order: 1,
       }),
     ),
@@ -45,7 +50,7 @@ export function groupByTimeOfDay(state: EncounterState): Record<TimeSlot, DaySte
         kind: 'topical',
         title: x.title,
         form: x.form.includes('unguent') ? 'Мазь' : 'Раствор',
-        detail: [x.applicationZone, x.sig].filter(Boolean).join(' · '),
+        detail: sentences(x.applicationZone, x.sig),
         order: 1,
       }),
     ),
@@ -56,7 +61,7 @@ export function groupByTimeOfDay(state: EncounterState): Record<TimeSlot, DaySte
         kind: 'systemic',
         title: `${s.drugName} ${s.dose}`.trim(),
         form: 'Таблетки',
-        detail: [s.regimen, s.mealRelation, s.durationDays ? `курс ${s.durationDays} дн.` : ''].filter(Boolean).join(' · '),
+        detail: sentences([s.regimen, s.mealRelation].filter(Boolean).join(', '), !!s.durationDays && `курс ${s.durationDays} дн`),
         order: 4,
       }),
     ),
@@ -65,11 +70,15 @@ export function groupByTimeOfDay(state: EncounterState): Record<TimeSlot, DaySte
   return out;
 }
 
+/** Что пациенту сделать до следующего визита: анализы и исследования, без самого контрольного приёма. */
+export const testsToDo = (state: Pick<EncounterState, 'soap'>) =>
+  state.soap.plan.proceduresAndLabs.filter((x) => x.category === 'PRESCRIBED' && !x.serviceCode.startsWith('B01.008')).map((x) => x.name);
+
 export function rxDrugs(state: EncounterState) {
   const { plan } = state.soap;
   return [
-    ...plan.topicalTherapy.map((t) => ({ name: t.drugName, form: t.form, sig: `${t.frequency}, ${t.applicationZone}. ${t.method}`, days: t.durationDays })),
-    ...plan.systemicTherapy.map((s) => ({ name: s.drugName, form: 'Табл.', sig: `${s.dose} ${s.regimen}, ${s.mealRelation}`, days: s.durationDays })),
+    ...plan.topicalTherapy.map((t) => ({ name: t.drugName, form: t.form, sig: sentences([t.frequency, lower(t.applicationZone)].filter(Boolean).join(', '), t.method), days: t.durationDays })),
+    ...plan.systemicTherapy.map((s) => ({ name: s.drugName, form: 'Табл.', sig: sentences([`${s.dose} ${s.regimen}`.trim(), s.mealRelation].filter(Boolean).join(', ')), days: s.durationDays })),
   ].filter((d) => findDrug(d.name)?.rx);
 }
 

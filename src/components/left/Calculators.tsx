@@ -1,13 +1,29 @@
-import { useMemo, useState } from 'react';
-import { insertCalculator } from '../../state';
+import { useState, type ReactElement } from 'react';
+import { insertCalculator, useEnc } from '../../state';
 import {
   calcEasi, calcUas7, easiSeverity, uas7Severity, type EasiRegion, type EasiRegionInput,
   calcDlqi, calcGags, calcPasi, calcScorad, DLQI_QUESTIONS, dlqiSeverity, GAGS_GRADES, GAGS_ZONES, gagsSeverity,
   PASI_REGION_LABELS, pasiSeverity, scoradSeverity, severityFraction, type PasiRegion, type PasiRegionInput,
 } from '../../lib/calculators';
 import { Segmented } from '../ui/controls';
+import { Icon } from '../ui/Icon';
 import type { CalcKey } from '../../types';
+import { decimal } from '../../lib/format';
 import { tr } from '../../lib/i18n';
+
+/**
+ * Баллы начинаются с нуля: готовых значений нет, индекс считается только по тому, что поставил врач.
+ * Введённое хранится до закрытия программы — окно можно закрыть, посмотреть пациента и вернуться.
+ */
+const entered = new Map<string, unknown>();
+function useEntered<T>(field: string, initial: T): [T, (fn: (p: T) => T) => void] {
+  const key = `${useEnc((s) => s.encounterId)}:${field}`;
+  const [v, setV] = useState<T>(() => (entered.get(key) as T | undefined) ?? initial);
+  return [v, (fn) => { const n = fn(v); entered.set(key, n); setV(n); }];
+}
+
+/** Индекс, который обычно нужен при этом диагнозе. Для остальных — DLQI, он общий. */
+const calcFor = (icd: string): CalcKey => (/^L40/.test(icd) ? 'PASI' : /^L20/.test(icd) ? 'SCORAD' : /^L(2[1-5]|30)/.test(icd) ? 'EASI' : /^L70/.test(icd) ? 'GAGS' : /^L50/.test(icd) ? 'UAS7' : icd ? 'DLQI' : 'PASI');
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 const AREA_HINT = ['0%', '<10%', '10–29%', '30–49%', '50–69%', '70–89%', '90–100%'];
@@ -26,12 +42,13 @@ function Result({ calc, score, max, sev, onInsert, extra }: { calc: CalcKey; sco
   const bands = { PASI: [10, 20, 72], SCORAD: [25, 50, 103], EASI: [7, 21, 72], GAGS: [18, 30, 52], DLQI: [5, 10, 30], UAS7: [15, 27, 42] }[calc];
   const lo = sev.level === 0 ? 0 : bands[sev.level - 1];
   const hi = bands[sev.level];
+  const inserted = useEnc((s) => s.soap.assessment.calculators[calc]?.score) === score; // такой балл уже стоит в диагнозе
   const frac = severityFraction(sev.level, (score - lo) / Math.max(1, hi - lo));
   return (
     <div className="calc__result">
       <div className="calc__score">
         <span className={`calc__value mono sev-${sev.level}`}>
-          {calc}: {Number.isInteger(score) ? score : score.toFixed(1)}
+          {calc}: {decimal(Number.isInteger(score) ? score : Number(score.toFixed(1)))}
         </span>
         <span className="calc__label">{tr(sev.label)}{extra ? ` · ${extra}` : ''}</span>
       </div>
@@ -40,24 +57,26 @@ function Result({ calc, score, max, sev, onInsert, extra }: { calc: CalcKey; sco
       </div>
       <div className="calc__foot">
         <span className="muted mono">0–{max}</span>
-        <button type="button" className="btn btn--outline btn--xs" onClick={onInsert}>{tr('Вставить в диагноз')}</button>
+        {inserted
+          ? <span className="calc__done"><Icon name="check" size={16} /> {tr('в диагнозе')}</span>
+          : <button type="button" className="btn btn--outline btn--xs" onClick={onInsert}>{tr('Вставить в диагноз')}</button>}
       </div>
     </div>
   );
 }
 
 function Pasi() {
-  const [v, setV] = useState<Record<PasiRegion, PasiRegionInput>>({
-    h: { E: 1, I: 1, D: 1, A: 1 }, u: { E: 2, I: 2, D: 2, A: 2 }, t: { E: 2, I: 2, D: 2, A: 2 }, l: { E: 3, I: 2, D: 2, A: 2 },
+  const [v, setV] = useEntered<Record<PasiRegion, PasiRegionInput>>('PASI', {
+    h: { E: 0, I: 0, D: 0, A: 0 }, u: { E: 0, I: 0, D: 0, A: 0 }, t: { E: 0, I: 0, D: 0, A: 0 }, l: { E: 0, I: 0, D: 0, A: 0 },
   });
-  const [bsa, setBsa] = useState(18);
+  const [bsa, setBsa] = useEntered('BSA', 0);
   const score = calcPasi(v);
   const sev = pasiSeverity(score);
   const set = (r: PasiRegion, k: keyof PasiRegionInput, n: number) => setV((p) => ({ ...p, [r]: { ...p[r], [k]: n } }));
   return (
     <>
       <table className="calc__table">
-        <thead><tr><th /><th>E</th><th>I</th><th>D</th><th title={tr('Площадь')}>A</th></tr></thead>
+        <thead><tr><th /><th title={tr('Эритема')}>E</th><th title={tr('Инфильтрация')}>I</th><th title={tr('Шелушение')}>D</th><th title={tr('Площадь')}>A</th></tr></thead>
         <tbody>
           {(Object.keys(PASI_REGION_LABELS) as PasiRegion[]).map((r) => (
             <tr key={r}>
@@ -70,26 +89,28 @@ function Pasi() {
           ))}
         </tbody>
       </table>
+      <p className="calc__legend">{tr('E — эритема, I — инфильтрация, D — шелушение: 0–4. A — площадь: 0–6.')}</p>
       <label className="field field--inline"><span className="field__label">BSA, %</span>
-        <input className="input input--xs mono" type="number" min={0} max={100} value={bsa} onChange={(e) => setBsa(Number(e.target.value))} />
+        <input className="input input--xs mono" type="number" min={0} max={100} value={bsa} onChange={(e) => { const n = Number(e.target.value); setBsa(() => n); }} />
       </label>
-      <Result calc="PASI" score={score} max={72} sev={sev} extra={`BSA ${bsa}%`} onInsert={() => insertCalculator('PASI', { score, label: sev.label, bsaPercent: bsa }, sev.level)} />
+      <Result calc="PASI" score={score} max={72} sev={sev} extra={bsa ? `BSA ${bsa}%` : undefined} onInsert={() => insertCalculator('PASI', { score, label: sev.label, ...(bsa ? { bsaPercent: bsa } : {}) }, sev.level)} />
     </>
   );
 }
 
 const SCORAD_SIGNS = ['Эритема', 'Отек / папулы', 'Мокнутие / корки', 'Экскориации', 'Лихенификация', 'Сухость'];
 function Scorad() {
-  const [area, setArea] = useState(20);
-  const [b, setB] = useState([2, 1, 1, 2, 1, 2]);
-  const [itch, setItch] = useState(6);
-  const [sleep, setSleep] = useState(4);
+  const vas = useEnc((s) => s.soap.subjective.itchVasScore); // зуд врач уже отметил в жалобах
+  const [area, setArea] = useEntered('SCORAD.A', 0);
+  const [b, setB] = useEntered('SCORAD.B', [0, 0, 0, 0, 0, 0]);
+  const [itch, setItch] = useEntered('SCORAD.itch', vas ?? 0);
+  const [sleep, setSleep] = useEntered('SCORAD.sleep', 0);
   const score = calcScorad(area, b, itch, sleep);
   const sev = scoradSeverity(score);
   return (
     <>
       <label className="field field--inline"><span className="field__label">{tr('A · площадь, %')}</span>
-        <input className="input input--xs mono" type="number" min={0} max={100} value={area} onChange={(e) => setArea(Number(e.target.value))} />
+        <input className="input input--xs mono" type="number" min={0} max={100} value={area} onChange={(e) => { const n = Number(e.target.value); setArea(() => n); }} />
       </label>
       <div className="calc__grid">
         {SCORAD_SIGNS.map((s, i) => (
@@ -99,10 +120,10 @@ function Scorad() {
         ))}
       </div>
       <label className="field field--inline"><span className="field__label">{tr('Зуд')} <span className="mono">{itch}</span></span>
-        <input type="range" min={0} max={10} value={itch} onChange={(e) => setItch(Number(e.target.value))} />
+        <input type="range" min={0} max={10} value={itch} onChange={(e) => { const n = Number(e.target.value); setItch(() => n); }} />
       </label>
       <label className="field field--inline"><span className="field__label">{tr('Сон')} <span className="mono">{sleep}</span></span>
-        <input type="range" min={0} max={10} value={sleep} onChange={(e) => setSleep(Number(e.target.value))} />
+        <input type="range" min={0} max={10} value={sleep} onChange={(e) => { const n = Number(e.target.value); setSleep(() => n); }} />
       </label>
       <Result calc="SCORAD" score={score} max={103} sev={sev} onInsert={() => insertCalculator('SCORAD', { score, label: sev.label }, sev.level)} />
     </>
@@ -110,7 +131,7 @@ function Scorad() {
 }
 
 function Gags() {
-  const [g, setG] = useState([2, 3, 2, 1, 2, 0]);
+  const [g, setG] = useEntered('GAGS', [0, 0, 0, 0, 0, 0]);
   const score = calcGags(g);
   const sev = gagsSeverity(score);
   return (
@@ -119,7 +140,7 @@ function Gags() {
         {GAGS_ZONES.map((z, i) => (
           <label key={z.key} className="calc__cell">
             <span>{tr(z.label)} <span className="muted mono">×{z.factor}</span></span>
-            <select className="select select--xs" value={g[i]} aria-label={tr(z.label)} onChange={(e) => setG((p) => p.map((x, j) => (j === i ? Number(e.target.value) : x)))}>
+            <select className="select select--xs" value={g[i]} aria-label={tr(z.label)} onChange={(e) => { const n = Number(e.target.value); setG((p) => p.map((x, j) => (j === i ? n : x))); }}>
               {GAGS_GRADES.map((label, n) => <option key={n} value={n}>{n} · {tr(label)}</option>)}
             </select>
           </label>
@@ -131,7 +152,7 @@ function Gags() {
 }
 
 function Dlqi() {
-  const [a, setA] = useState([2, 2, 1, 2, 2, 1, 2, 1, 1, 2]);
+  const [a, setA] = useEntered('DLQI', Array.from({ length: DLQI_QUESTIONS.length }, () => 0));
   const score = calcDlqi(a);
   const sev = dlqiSeverity(score);
   return (
@@ -149,9 +170,9 @@ function Dlqi() {
 }
 
 function Easi() {
-  const [child, setChild] = useState(false);
-  const [v, setV] = useState<Record<EasiRegion, EasiRegionInput>>({
-    h: { E: 1, I: 1, Ex: 1, L: 0, A: 2 }, u: { E: 2, I: 1, Ex: 2, L: 2, A: 3 }, t: { E: 1, I: 1, Ex: 1, L: 1, A: 2 }, l: { E: 2, I: 1, Ex: 1, L: 2, A: 2 },
+  const [child, setChild] = useEntered('EASI.child', false);
+  const [v, setV] = useEntered<Record<EasiRegion, EasiRegionInput>>('EASI', {
+    h: { E: 0, I: 0, Ex: 0, L: 0, A: 0 }, u: { E: 0, I: 0, Ex: 0, L: 0, A: 0 }, t: { E: 0, I: 0, Ex: 0, L: 0, A: 0 }, l: { E: 0, I: 0, Ex: 0, L: 0, A: 0 },
   });
   const score = calcEasi(v, child);
   const sev = easiSeverity(score);
@@ -172,8 +193,9 @@ function Easi() {
           ))}
         </tbody>
       </table>
+      <p className="calc__legend">{tr('E — эритема, I — отёк и папулы, Ex — экскориации, L — лихенификация: 0–3. A — площадь: 0–6.')}</p>
       <label className="check check--sm">
-        <input type="checkbox" checked={child} onChange={(e) => setChild(e.target.checked)} />
+        <input type="checkbox" checked={child} onChange={(e) => { const on = e.target.checked; setChild(() => on); }} />
         <span className="check__box" aria-hidden="true" />
         <span>{tr('Ребенок 0–7 лет (веса 0.2 / 0.2 / 0.3 / 0.3)')}</span>
       </label>
@@ -184,7 +206,7 @@ function Easi() {
 
 const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 function Uas7() {
-  const [d, setD] = useState<[number, number][]>([[2, 2], [1, 2], [2, 1], [1, 1], [2, 2], [1, 1], [1, 2]]);
+  const [d, setD] = useEntered<[number, number][]>('UAS7', DAYS.map(() => [0, 0]));
   const score = calcUas7(d);
   const sev = uas7Severity(score);
   const set = (i: number, k: 0 | 1, n: number) => setD((p) => p.map((x, j) => (j === i ? (k === 0 ? [n, x[1]] : [x[0], n]) : x)) as [number, number][]);
@@ -207,16 +229,22 @@ function Uas7() {
   );
 }
 
-export function Calculators() {
-  const [tab, setTab] = useState<CalcKey>('PASI');
-  const body = useMemo(() => ({ PASI: <Pasi />, SCORAD: <Scorad />, EASI: <Easi />, GAGS: <Gags />, DLQI: <Dlqi />, UAS7: <Uas7 /> }), []);
+const BODY: Record<CalcKey, () => ReactElement> = { PASI: Pasi, SCORAD: Scorad, EASI: Easi, GAGS: Gags, DLQI: Dlqi, UAS7: Uas7 };
+
+/** bare — без своего заголовка (в окне «Индексы тяжести» заголовок уже есть). */
+export function Calculators({ bare = false }: { bare?: boolean }) {
+  const icd = useEnc((s) => s.soap.assessment.primaryDiagnosis.icd10Code);
+  const id = useEnc((s) => s.encounterId);
+  const [picked, setTab] = useState<CalcKey | null>(null);
+  const tab = picked ?? calcFor(icd);
+  const Body = BODY[tab];
   return (
     <section className="panel" aria-label={tr('Клинические калькуляторы')}>
-      <div className="panel__head"><h2 className="panel__title">{tr('Калькуляторы')}</h2></div>
+      {!bare && <div className="panel__head"><h2 className="panel__title">{tr('Калькуляторы')}</h2></div>}
       <div className="calc__tabs">
         <Segmented<CalcKey> size="sm" options={(['PASI', 'SCORAD', 'EASI', 'GAGS', 'DLQI', 'UAS7'] as CalcKey[]).map((k) => ({ value: k, label: k }))} value={tab} onChange={setTab} />
       </div>
-      <div className="calc">{body[tab]}</div>
+      <div className="calc"><Body key={id} /></div>
     </section>
   );
 }

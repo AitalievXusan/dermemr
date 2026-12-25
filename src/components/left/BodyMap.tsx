@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type MouseEvent, type SVGProps } from 'react';
+import { useId, useRef, useState, type CSSProperties, type MouseEvent, type SVGProps } from 'react';
 import { addMarker, removeMarker, setProjection, updateMarker, useEnc } from '../../state';
 import { Segmented } from '../ui/controls';
 import { Icon } from '../ui/Icon';
@@ -36,10 +36,10 @@ export function ProjectionCanvas({ projection, onHover, className = '' }: { proj
   };
 
   return (
-    <div className={`bodymap__stage ${className}`} style={{ aspectRatio: `${vw} / ${vh}` }}>
+    <div className={`bodymap__stage ${className}`} style={{ aspectRatio: `${vw} / ${vh}`, '--ar': vw / vh } as CSSProperties}>
       <svg ref={svgRef} viewBox={`0 0 ${vw} ${vh}`} className="bodymap__svg" role="img" aria-label={`${tr('Схема тела')}: ${tr(PROJECTION_LABELS[projection])}`}>
         {def.figure && <FigureClips prefix={clipId} />}
-        {def.figure && <FigureArt figure={def.figure} />}
+        {def.figure && <FigureArt figure={def.figure} label={tr} />}
         {def.zones.map((z) => (
           <ShapeEl
             key={z.code}
@@ -75,7 +75,7 @@ export function BodyMap({ large = false }: { large?: boolean }) {
     <section className="panel" aria-label={tr('Карта тела')}>
       <div className="panel__head">
         <h2 className="panel__title">{tr('Карта тела')}</h2>
-        <span className="panel__hint">{hover ?? tr('Клик по зоне — маркер очага')}</span>
+        <span className="panel__hint">{hover ?? tr('нажмите на зону')}</span>
       </div>
       <Segmented<Projection>
         size="sm"
@@ -87,8 +87,8 @@ export function BodyMap({ large = false }: { large?: boolean }) {
       <div className={`bodymap${large ? ' bodymap--large' : ''}`}>
         {def.caption && (
           <div className="bodymap__caption">
-            <span>{def.caption[0]}</span>
-            <span>{def.caption[1]}</span>
+            <span>{tr(def.caption[0])}</span>
+            <span>{tr(def.caption[1])}</span>
           </div>
         )}
         <ProjectionCanvas projection={projection} onHover={setHover} />

@@ -6,7 +6,7 @@ import { cleanInvoice, cleanSettings, DEFAULT_INVOICE_SETTINGS, invoiceTotal, up
 // Счета на оплату: консультации врачей, анализы и услуги прейскуранта. Номер счёта присваивает сервер.
 
 const invoices = () => (db().invoices ??= []);
-const settings = (): InvoiceSettings => {
+export const invoiceSettings = (): InvoiceSettings => {
   const s = db().invoiceSettings;
   return s ? upgradeSettings(s) : DEFAULT_INVOICE_SETTINGS;
 };
@@ -24,7 +24,7 @@ const nextNumber = () => {
 
 export function registerInvoiceRoutes() {
   route('GET', '/api/v1/invoices', (_req, res) => {
-    json(res, 200, { settings: settings(), invoices: [...invoices()].sort((a, b) => b.number - a.number).slice(0, 50) });
+    json(res, 200, { settings: invoiceSettings(), invoices: [...invoices()].sort((a, b) => b.number - a.number).slice(0, 50) });
   });
 
   route('GET', '/api/v1/invoices/:id', (req, res) => json(res, 200, find(req.params.id)));
@@ -33,7 +33,7 @@ export function registerInvoiceRoutes() {
     const b = cleanInvoice(await readJson(req));
     if (typeof b === 'string') throw new HttpError(422, b);
     const now = new Date().toISOString();
-    const inv: Invoice = { id: newId('inv'), number: nextNumber(), ...b, total: invoiceTotal(b.items), clinic: { ...settings().clinic }, createdAt: now, updatedAt: now };
+    const inv: Invoice = { id: newId('inv'), number: nextNumber(), ...b, total: invoiceTotal(b.items), clinic: { ...invoiceSettings().clinic }, createdAt: now, updatedAt: now };
     invoices().push(inv);
     saveDb();
     audit('CREATE_INVOICE', inv.id, req.ip);
@@ -44,7 +44,7 @@ export function registerInvoiceRoutes() {
     const inv = find(req.params.id);
     const b = cleanInvoice(await readJson(req));
     if (typeof b === 'string') throw new HttpError(422, b);
-    Object.assign(inv, b, { total: invoiceTotal(b.items), clinic: { ...settings().clinic }, updatedAt: new Date().toISOString() });
+    Object.assign(inv, b, { total: invoiceTotal(b.items), clinic: { ...invoiceSettings().clinic }, updatedAt: new Date().toISOString() });
     saveDb();
     audit('UPDATE_INVOICE', inv.id, req.ip);
     json(res, 200, inv);

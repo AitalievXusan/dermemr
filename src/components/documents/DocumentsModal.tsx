@@ -8,7 +8,7 @@ import { EstimateA4, ExtemporalRxA4, MemoA4, PrescriptionsA4, SummaryA4, Summary
 import { useMedia } from '../left/media';
 import { rxDrugs } from '../../lib/documents';
 import type { Channel, DeliveryStatus } from '../../types';
-import { tr } from '../../lib/i18n';
+import { plural, tr } from '../../lib/i18n';
 
 const CHANNELS: { id: Channel; label: string; icon: IconName }[] = [
   { id: 'PATIENT_PORTAL', label: 'Личный кабинет', icon: 'user' },
@@ -108,7 +108,7 @@ export function DocumentsModal() {
     setServerErrors(errs);
     if (errs.length) return;
     encounter.set((s) => { s.status = 'COMPLETED'; });
-    toast(tr('Прием завершен, протокол подписан'), 'success');
+    toast(tr('Приём завершён'), 'success');
   };
 
   return (
@@ -118,7 +118,7 @@ export function DocumentsModal() {
           <h2 className="modal__title">{tr('Документы на выход')}</h2>
           {result && (
             <span className="modal__engine mono" title={tr('Серверная генерация PDF')}>
-              {result.engine === 'chromium' ? `PDF · ${result.documents.length} ${tr('файлов')} · ${(result.ms / 1000).toFixed(1)} ${tr('с')}` : tr('HTML для печати (браузер для PDF не найден)')}
+              {result.engine === 'chromium' ? `PDF: ${result.documents.length} ${plural(result.documents.length, 'файл', 'файла', 'файлов')}, ${(result.ms / 1000).toFixed(1).replace('.', ',')} ${tr('с')}` : tr('HTML для печати (браузер для PDF не найден)')}
             </span>
           )}
           <Segmented
@@ -131,7 +131,7 @@ export function DocumentsModal() {
 
         {errors.length > 0 && (
           <div className="modal__errors" role="alert">
-            <Icon name="alert" size={14} /> {tr('Для завершения приема')}: {errors.join('; ')}.
+            <Icon name="alert" size={14} /> {tr('Для завершения приема')}: {errors.map((x) => tr(x)).join('; ')}.
           </div>
         )}
         {genError && (
@@ -160,11 +160,11 @@ export function DocumentsModal() {
 
         <div className="modal__foot">
           <div className="modal__downloads">
-            <button type="button" className="btn btn--outline btn--sm" onClick={download} disabled={generating}>
-              <Icon name="download" /> {view === 'A4' ? tr('Скачать PDF (A4)') : tr('Скачать Mobile PDF')}
-            </button>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => frame.current?.print()} disabled={generating || view !== 'A4'}>
+            <button type="button" className="btn btn--accent btn--tall" onClick={() => frame.current?.print()} disabled={generating || view !== 'A4'}>
               <Icon name="printer" /> {tr('Печать')}
+            </button>
+            <button type="button" className="btn btn--outline btn--tall" onClick={download} disabled={generating}>
+              <Icon name="download" /> {view === 'A4' ? tr('Скачать PDF (A4)') : tr('Скачать Mobile PDF')}
             </button>
             {result && result.documents.length > 2 && (
               <span className="modal__more">
@@ -175,14 +175,15 @@ export function DocumentsModal() {
                 ))}
               </span>
             )}
-            <button type="button" className="btn btn--instrument btn--sm" onClick={complete} disabled={errors.length > 0 || state.status === 'COMPLETED' || state.status === 'SIGNED'}>
-              {state.status === 'COMPLETED' || state.status === 'SIGNED' ? tr('Прием завершен ✓') : tr('Завершить прием')}
+            <button type="button" className="btn btn--outline btn--tall modal__finish" onClick={complete} disabled={errors.length > 0 || state.status === 'COMPLETED' || state.status === 'SIGNED'}>
+              {state.status === 'COMPLETED' || state.status === 'SIGNED' ? <><Icon name="check" /> {tr('Приём завершён')}</> : tr('Завершить приём')}
             </button>
           </div>
 
           <div className="channels">
+            <span className="channels__title">{tr('Отправить пациенту')}</span>
             {consent ? (
-              <span className="consent is-ok">{tr('ИДС на передачу по каналам связи подписано')}</span>
+              <span className="consent is-ok"><Icon name="check" size={14} /> {tr('согласие на отправку подписано')}</span>
             ) : (
               <span className="consent">
                 {tr('Необходимо подписать согласие на ресепшене')}{' '}
@@ -197,8 +198,8 @@ export function DocumentsModal() {
                   <div key={c.id} className="channel">
                     <button type="button" className="btn btn--outline btn--sm channel__btn" disabled={disabled} onClick={() => send(c.id)}>
                       <Icon name={c.icon} /> {tr(c.label)}
+                      {modes?.[c.id] === 'simulation' && st === 'IDLE' && <small className="channel__mode" title={tr('Токен канала не задан в .env — статусы симулируются')}>{tr('демо')}</small>}
                     </button>
-                    {modes?.[c.id] === 'simulation' && st === 'IDLE' && <span className="channel__mode" title={tr('Токен канала не задан в .env — статусы симулируются')}>{tr('демо')}</span>}
                     {st !== 'IDLE' && (
                       <span className={`channel__status is-${st.toLowerCase()}`}>
                         {STATUS_ICON[st] && <Icon name={STATUS_ICON[st]!} size={14} />} {tr(STATUS_TEXT[st])}

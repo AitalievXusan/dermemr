@@ -120,7 +120,7 @@ function fromEncounter(encounterId: string): Partial<DayCourse> & { icd?: string
   const p = db().patients.find((x) => x.id === e.patientId);
   const d = e.soap.assessment.primaryDiagnosis;
   const form = d.clinicalForm && d.clinicalForm !== d.icd10Name ? `, ${d.clinicalForm.toLowerCase()}` : '';
-  // «Стационарная» стадия в дневном стационаре называется ремиссией (решение врача клиники)
+  // стадия STATIONARY везде называется ремиссией (решение врача клиники)
   const stage = d.stage === 'PROGRESSIVE' ? ', прогрессирующая стадия' : d.stage === 'STATIONARY' ? ', стадия ремиссии' : d.stage === 'REGRESSIVE' ? ', регрессирующая стадия' : '';
   return {
     encounterId: e.id,
@@ -128,6 +128,7 @@ function fromEncounter(encounterId: string): Partial<DayCourse> & { icd?: string
     fio: p?.fullName ?? '',
     birthYear: p?.birthDate?.slice(0, 4) ?? '',
     phone: p?.phone ?? '',
+    ...(e.doctor?.name ? { doctor: e.doctor.name } : {}),
     sex: p?.sex === 'M' || p?.sex === 'F' ? p.sex : '',
     diagnosis: d.icd10Code ? `${d.icd10Name}${form}${stage} (${d.icd10Code})` : '',
     template: templateForIcd(d.icd10Code),
@@ -157,7 +158,7 @@ export function registerDayHospitalRoutes() {
       startDate: todayIso(), template, lang: 'ru', rows: [], status: 'ACTIVE', createdAt: now, updatedAt: now,
       ...linked,
     };
-    applyInput(c, { ...b, template: undefined, rows: b.rows });
+    applyInput(c, { ...b, doctor: linked.doctor ?? b.doctor, template: undefined, rows: b.rows }); // врач из карты приёма важнее запомненного на компьютере
     if (b.rows === undefined) {
       if (c.template === 'vit') buildVitFor(c);
       else if (c.template !== 'empty') buildNosFor(c, linkedIcd);

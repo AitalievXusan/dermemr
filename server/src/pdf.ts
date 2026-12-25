@@ -55,7 +55,7 @@ export async function htmlToPdf(html: string, kind: 'A4' | 'MOBILE'): Promise<Bu
   try {
     await page.setViewport({ width: kind === 'A4' ? 794 : 520, height: 1000 });
     await page.setContent(html, { waitUntil: 'load', timeout: 15000 });
-    // шрифты с Google Fonts: ждем, но не дольше 4 с (офлайн — запасные шрифты)
+    // шрифты программы (/fonts): ждём, но не дольше 4 с
     await page.evaluate(() => Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]));
     if (kind === 'A4') {
       return Buffer.from(await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true }));

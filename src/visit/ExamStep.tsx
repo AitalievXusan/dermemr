@@ -9,6 +9,7 @@ import { LESION_LABELS } from '../lib/clinicalText';
 import type { Course, Distribution, LesionType, Projection, Symmetry } from '../types';
 import { Card, Label, Pill, Seg, TextField } from './ui';
 import { tr } from '../lib/i18n';
+import { decimal } from '../lib/format';
 
 type View = 'body' | 'face' | 'limbs';
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -52,10 +53,10 @@ function Lesions({ onPhotos, onCalc }: { onPhotos: (markerId: string | null) => 
       <Label>{tr('Индекс тяжести')}</Label>
       {entries.length > 0 ? (
         <div className="v-pills">
-          {entries.map(([k, v]) => <span key={k} className="v-index"><strong className="mono">{k} {v?.score}</strong> {v?.label}</span>)}
+          {entries.map(([k, v]) => <span key={k} className="v-index"><strong className="mono">{k} {decimal(v?.score)}</strong> {v?.label}</span>)}
         </div>
       ) : <p className="v-muted">{tr('Не рассчитан')}</p>}
-      <button type="button" className="v-btn v-btn--line" onClick={onCalc}>PASI · SCORAD · EASI · DLQI</button>
+      <button type="button" className="v-btn v-btn--line" onClick={onCalc}>{tr('Рассчитать индекс')}</button>
     </Card>
   );
 }
@@ -103,15 +104,19 @@ export function ExamStep({ onPhotos, onCalc }: { onPhotos: (markerId: string | n
   return (
     <div className="v-stack">
       <div className="v-grid v-grid--side">
-        <Card title={view === 'limbs' ? tr('Кисти и стопы') : tr('Карта тела')} aside={hover ?? (view === 'limbs' ? tr('ногтевые пластины — на виде с тыла') : tr('нажмите на зону, чтобы отметить очаг'))}>
-          <Seg<View> value={view} onChange={pick} label={tr('Вид схемы')} className="v-seg--wide" options={[{ value: 'body', label: 'Тело' }, { value: 'face', label: 'Голова и лицо' }, { value: 'limbs', label: 'Кисти, стопы, ногти' }]} />
+        <Card className="v-map">
+          <div className="v-map__head">
+            <h2 className="v-card__title">{tr('Карта тела')}</h2>
+            <Seg<View> value={view} onChange={pick} label={tr('Вид схемы')} className="v-seg--wide" options={[{ value: 'body', label: 'Тело' }, { value: 'face', label: 'Голова и лицо' }, { value: 'limbs', label: 'Кисти, стопы, ногти' }]} />
+            <span className={`v-map__zone${hover ? ' is-hover' : ''}`} aria-live="polite">{hover ?? (view === 'limbs' ? tr('ногтевые пластины — на виде с тыла') : tr('нажмите на зону, чтобы отметить очаг'))}</span>
+          </div>
           {view === 'body' && (
             <div className="v-figures">
               {(['FRONT', 'BACK'] as const).map((pr) => (
                 <figure key={pr} className="v-figure">
                   <figcaption className="v-figure__cap">
                     <span>{tr(pr === 'FRONT' ? tr('Правая') : tr('Левая'))}</span>
-                    <strong>{tr(pr === 'FRONT' ? tr('СПЕРЕДИ') : tr('СЗАДИ'))}</strong>
+                    <strong>{tr(pr === 'FRONT' ? tr('Спереди') : tr('Сзади'))}</strong>
                     <span>{tr(pr === 'FRONT' ? tr('Левая') : tr('Правая'))}</span>
                   </figcaption>
                   <ProjectionCanvas projection={pr} onHover={setHover} className="v-figure__stage" />
@@ -121,7 +126,7 @@ export function ExamStep({ onPhotos, onCalc }: { onPhotos: (markerId: string | n
           )}
           {view === 'face' && (
             <figure className="v-figure v-figure--face">
-              <figcaption className="v-figure__cap"><span>{tr('Правая')}</span><strong>{tr('ГОЛОВА И ЛИЦО')}</strong><span>{tr('Левая')}</span></figcaption>
+              <figcaption className="v-figure__cap"><span>{tr('Правая')}</span><strong>{tr('Голова и лицо')}</strong><span>{tr('Левая')}</span></figcaption>
               <ProjectionCanvas projection="HEAD_FACE" onHover={setHover} className="v-figure__stage" />
             </figure>
           )}

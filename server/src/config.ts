@@ -62,7 +62,7 @@ export const config = {
   vercel: ON_VERCEL,
   openBrowser: env('OPEN_BROWSER', '1') !== '0',
   pdfBrowserPath: env('PDF_BROWSER_PATH'),
-  bookingUrl: env('BOOKING_URL', 'https://clinic.example/booking'),
+  bookingUrl: env('BOOKING_URL', 'https://www.dermaclinic.uz'),
   telegram: { token: env('TELEGRAM_BOT_TOKEN') },
   whatsapp: {
     token: env('WHATSAPP_TOKEN'),

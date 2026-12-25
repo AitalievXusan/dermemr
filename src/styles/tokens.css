@@ -1,91 +1,116 @@
-/* Дизайн-токены DermEMR — DESIGN §2.1, §3.1, §4.2, §6.2 */
+/* Дизайн-токены DermEMR.
+   Основа — фирменный бланк клиники: тёмная бирюзовая шапка с логотипом, белые листы, прямые углы, шрифт Montserrat.
+   Правило цвета: тёплые цвета (красный, охра) — только для того, на что врач обязан посмотреть:
+   аллергия, беременность, очаг, несовместимость, цена не указана. Всё остальное — бирюзовое и нейтральное. */
 
 :root {
-  --font-serif: 'Newsreader', 'Lora', Georgia, serif;
-  --font-sans: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+  --font-display: 'Montserrat', 'Segoe UI', Arial, sans-serif;
+  --font-sans: 'Golos Text', 'Segoe UI', Arial, sans-serif;
+  /* прежние имена: заголовки и цифры. Отдельного моноширинного шрифта нет — у Golos Text есть ровные цифры (tnum) */
+  --font-serif: var(--font-display);
+  --font-mono: var(--font-sans);
 
-  --radius-container: 8px;
-  --radius-control: 6px;
-  --radius-pill: 9999px;
+  /* прямые углы, как в бланке; один параметр на всю программу */
+  --radius: 0px;
+  --radius-container: var(--radius);
+  --radius-control: var(--radius);
+  --radius-pill: var(--radius);
 
   --ease: cubic-bezier(0.2, 0, 0, 1);
-  --dur: 150ms;
+  --dur: 140ms;
 
-  --header-h: 52px;
-  --shadow-pop: 0 8px 24px -4px rgba(16, 29, 24, 0.14);
+  --bar-h: 60px;
+  --shadow-pop: 0 12px 32px -8px rgba(8, 32, 34, 0.32);
 
-  --sev-mild: #e6ddd0;
-  --sev-moderate: #c9827b;
-  --sev-severe: #7d2e38;
+  /* шапка: одинаковая в светлой и тёмной теме */
+  --bar: #0f3437;
+  --bar-raised: #1b474b;
+  --bar-line: #4f8580;
+  --on-bar: #ffffff;
+  --on-bar-muted: #b5d2ce;
+
+  --sev-mild: #cfe0dd;
+  --sev-moderate: #e0a458;
+  --sev-severe: #a3231b;
 }
 
 :root[data-theme='light'] {
-  --bg-canvas: #f7f4ef;
-  --bg-surface-primary: #fcfbf8;
-  --bg-surface-secondary: #efeae1;
-  --bg-surface-hover: #eae3d7;
+  --bg-canvas: #e6eceb;
+  --bg-surface-primary: #ffffff;
+  --bg-surface-secondary: #eef3f2;
+  --bg-surface-hover: #dfe9e7;
 
-  --text-primary: #19382c;
-  --text-secondary: #4a6358;
-  --text-muted: #7b8c84;
-  --text-on-accent: #fcfbf8;
+  --text-primary: #1d2b2d;
+  --text-secondary: #3f4e51;
+  --text-muted: #57666a;
+  --text-on-accent: #ffffff;
 
-  --accent-primary: #c9827b;
-  --accent-primary-hover: #b86f68;
-  --accent-primary-soft: #f3e2df;
-  --accent-authority: #19382c;
+  --accent-primary: #1c6a65;
+  --accent-primary-hover: #14514f;
+  --accent-primary-soft: #dcebe8;
+  --accent-authority: #0f3437;
+  --accent-authority-hover: #1b474b;
 
-  --border-subtle: #dfd8ce;
-  --border-strong: #19382c;
-  --border-accent: #c9827b;
+  --border-subtle: #d3dddb;
+  --border-control: #9fb1af;
+  --border-strong: #0f3437;
+  --border-accent: #1c6a65;
+
+  --lesion: #c2331f;
+  --on-lesion: #ffffff;
 
   --media-calibration-bg: #242524;
   --media-calibration-border: #d4d4d4;
   --media-isolation-frame: #e2e2e2;
 
-  --status-danger-text: #a63232;
-  --status-danger-bg: #f7e1e0;
-  --status-danger-border: #d98a8a;
-  --status-success-text: #1e4637;
-  --status-success-bg: #e1ece6;
-  --status-warning-text: #8c5828;
-  --status-warning-bg: #f5ead8;
+  --status-danger-text: #a3231b;
+  --status-danger-bg: #fbe6e3;
+  --status-danger-border: #dd9a93;
+  --status-success-text: #1f6b3a;
+  --status-success-bg: #e1f1e6;
+  --status-warning-text: #7a4700;
+  --status-warning-bg: #fbeed3;
 
-  --inset-track: inset 0 1px 2px rgba(25, 56, 44, 0.08);
+  --inset-track: none;
 }
 
 :root[data-theme='dark'] {
-  --bg-canvas: #101d18;
-  --bg-surface-primary: #172822;
-  --bg-surface-secondary: #1e332b;
-  --bg-surface-hover: #253e35;
+  color-scheme: dark;
+  --bg-canvas: #0a1d1f;
+  --bg-surface-primary: #112b2e;
+  --bg-surface-secondary: #19393c;
+  --bg-surface-hover: #21474a;
 
-  --text-primary: #ece6dd;
-  --text-secondary: #b5c2bb;
-  --text-muted: #768a81;
-  --text-on-accent: #101d18;
+  --text-primary: #e8f0ef;
+  --text-secondary: #bfd0ce;
+  --text-muted: #96aba9;
+  --text-on-accent: #0a1d1f;
 
-  --accent-primary: #d99b93;
-  --accent-primary-hover: #e3aba4;
-  --accent-primary-soft: #362a29;
-  --accent-authority: #ece6dd;
+  --accent-primary: #7fc4ba;
+  --accent-primary-hover: #a3d8d0;
+  --accent-primary-soft: #1c4447;
+  --accent-authority: #b5dad5;
+  --accent-authority-hover: #cfe9e5;
 
-  --border-subtle: #263d34;
-  --border-strong: #d99b93;
-  --border-accent: #d99b93;
+  --border-subtle: #28484b;
+  --border-control: #547376;
+  --border-strong: #b5dad5;
+  --border-accent: #7fc4ba;
+
+  --lesion: #f07a66;
+  --on-lesion: #2a0d08;
 
   --media-calibration-bg: #1a1b1a;
   --media-calibration-border: #383a39;
   --media-isolation-frame: #2a2c2b;
 
-  --status-danger-text: #f2a3a3;
-  --status-danger-bg: #3d1e20;
-  --status-danger-border: #8c3b3e;
-  --status-success-text: #86c7ae;
-  --status-success-bg: #1b382d;
-  --status-warning-text: #e5ba85;
-  --status-warning-bg: #382b1b;
+  --status-danger-text: #f5a59c;
+  --status-danger-bg: #43201f;
+  --status-danger-border: #8c4640;
+  --status-success-text: #8fd3a5;
+  --status-success-bg: #163c2a;
+  --status-warning-text: #ecc27f;
+  --status-warning-bg: #3d2f17;
 
-  --inset-track: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  --inset-track: none;
 }

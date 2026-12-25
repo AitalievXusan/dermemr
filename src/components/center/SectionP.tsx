@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { addService, encounter, setPatientWeight, setServiceCategory, setServiceQty, ui, updateSoap, useEnc, useUi } from '../../state';
+import { addService, encounter, setPatientFacts, setServiceCategory, setServiceQty, ui, updateSoap, useEnc, useUi } from '../../state';
 import { cdssCheck } from '../../lib/api';
 import { EXTEMPORAL_TEMPLATES } from '../../data/extemporal';
 import { DRUGS, findDrug } from '../../data/drugs';
 import { getGuidelinesSync, matchGuidelines, useGuidelines } from '../../lib/guidelines';
 import { searchPrice } from '../../data/priceList';
 import { cumulativeDosePerKg, isotretinoinTarget } from '../../lib/calculators';
-import { SLOT_LABEL } from '../../lib/format';
+import { SLOT_LABEL, decimal } from '../../lib/format';
 import { uid } from '../../lib/store';
 import { Chip, Field, Segmented, Stepper } from '../ui/controls';
 import { Icon } from '../ui/Icon';
@@ -98,12 +98,12 @@ function IsotretinoinCalc({ dailyDoseMg, days }: { dailyDoseMg: number; days: nu
   const plannedTotal = prior + dailyDoseMg * days;
   const perKg = cumulativeDosePerKg([{ dailyDoseMg: 1, days: plannedTotal }], weight);
   const scaleMax = maxMg * 1.15;
-  const pct = (v: number) => `${Math.min(100, (v / scaleMax) * 100)}%`;
+  const pct = (v: number) => (scaleMax > 0 ? `${Math.min(100, (v / scaleMax) * 100)}%` : '0%');
   return (
     <div className="iso">
       <div className="iso__row">
         <Field label={tr('Вес, кг')} inline>
-          <input className="input input--xs mono" type="number" min={1} value={weight} onChange={(e) => setPatientWeight(Number(e.target.value))} />
+          <input className={`input input--xs mono${weight ? '' : ' is-missing'}`} type="number" min={1} max={300} value={weight || ''} onChange={(e) => setPatientFacts({ weightKg: Number(e.target.value) || 0 })} />
         </Field>
         <Field label={tr('Уже принято, мг')} inline>
           <input className="input input--xs mono" type="number" min={0} value={prior} onChange={(e) => updateSoap((s) => { s.plan.isotretinoinPriorMg = Number(e.target.value); })} />
@@ -115,7 +115,7 @@ function IsotretinoinCalc({ dailyDoseMg, days }: { dailyDoseMg: number; days: nu
         </button>
       )}
       <div className="iso__target">
-        {tr('Целевая кумулятивная доза')} <span className="mono">{tr('120–150 мг/кг')}</span> = <strong className="mono">{minMg}–{maxMg} {tr('мг')}</strong>
+        {tr('Целевая кумулятивная доза')} <span className="mono">{tr('120–150 мг/кг')}</span>{weight ? <> = <strong className="mono">{minMg}–{maxMg} {tr('мг')}</strong></> : <strong className="danger">. {tr('Укажите вес, чтобы рассчитать дозу.')}</strong>}
       </div>
       <div className="iso__bar" aria-label={tr('Прогресс кумулятивной дозы')}>
         <span className="iso__fill iso__fill--prior" style={{ width: pct(prior) }} />
@@ -125,7 +125,7 @@ function IsotretinoinCalc({ dailyDoseMg, days }: { dailyDoseMg: number; days: nu
       </div>
       <div className="iso__legend mono">
         <span>{tr('принято {n} мг', { n: prior })}</span>
-        <span>{tr('с этим курсом {n} мг', { n: plannedTotal })} · {perKg} {tr('мг/кг')}</span>
+        <span>{tr('с этим курсом {n} мг', { n: plannedTotal })}{weight ? `, ${decimal(perKg)} ${tr('мг/кг')}` : ''}</span>
       </div>
     </div>
   );

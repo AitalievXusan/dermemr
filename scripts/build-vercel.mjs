@@ -50,6 +50,7 @@ writeFileSync(join(OUT, 'config.json'), JSON.stringify({
   version: 3,
   routes: [
     { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
+    { src: '/fonts/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*' }, continue: true },
     { src: '/(.*)', headers: { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' }, continue: true },
     // исходный путь передаётся функции в параметре __p (функция одна на все маршруты сервера)
     { src: '/((?:api|media|m|verify|webhooks)(?:/.*)?)', dest: '/api?__p=/$1' },

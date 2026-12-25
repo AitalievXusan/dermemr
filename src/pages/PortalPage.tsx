@@ -3,7 +3,7 @@ import { fetchPatients, fetchPortal, type PortalData } from '../lib/api';
 import { navigate } from '../lib/router';
 import { dateRu } from '../lib/format';
 import { Icon } from '../components/ui/Icon';
-import { TopBar } from './QueuePage';
+import { TopBar } from '../components/ui/TopBar';
 import { tr } from '../lib/i18n';
 
 /** Демо Личного кабинета пациента: опубликованные документы и назначения. */
@@ -21,18 +21,20 @@ export function PortalPage({ patientId }: { patientId: string | null }) {
     <div className="page">
       <TopBar title={tr('Личный кабинет пациента')} />
       <div className="page__body portal">
+        <h1 className="page-title">{tr('Личный кабинет пациента')}</h1>
+        <p className="page-lead">{tr('Так пациент видит свои документы. Врач публикует их кнопкой «Личный кабинет» в окне «Документы и печать».')}</p>
         <label className="field">
-          <span className="field__label">{tr('Пациент (в реальном ЛК — после входа по SMS)')}</span>
+          <span className="field__label">{tr('Пациент')}</span>
           <select className="select" value={patientId ?? ''} onChange={(e) => navigate(`/portal/${e.target.value}`)}>
             <option value="">{tr('Выберите пациента…')}</option>
             {patients.map((p) => <option key={p.id} value={p.id}>{p.fullName} · {p.cardNumber}</option>)}
           </select>
         </label>
-        {data && !data.records.length && <p className="muted">{tr('Документов пока нет. Врач публикует их кнопкой «Личный кабинет».')}</p>}
+        {data && !data.records.length && <p className="muted">{tr('У этого пациента пока нет опубликованных документов.')}</p>}
         {data?.records.map((r) => (
           <article key={r.encounterId + r.publishedAt} className="panel">
             <div className="panel__head">
-              <h2 className="panel__title">{tr('Приём дерматолога')} · {dateRu(r.publishedAt)}</h2>
+              <h2 className="panel__title">{tr('Приём дерматолога')}, {dateRu(r.publishedAt)}</h2>
             </div>
             <p className="portal__dx">{r.diagnosis}</p>
             <ul className="portal__docs">

@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { encounter, useEnc } from '../state';
+import { encounter, openEncounter, setVisitDoctor, ui, useEnc } from '../state';
+import { lastDoctor, useDoctors } from '../lib/doctors';
 import { server, setEncounterStatus } from '../lib/api';
 import { formatAge } from '../lib/calculators';
 import { mmss, timeHHMM } from '../lib/format';
 import { ageText } from '../lib/i18n';
 import { LangSwitch } from '../components/ui/Flags';
 import { Icon } from '../components/ui/Icon';
+import { Segmented } from '../components/ui/controls';
+import type { EncounterStatus } from '../types';
 import { Timeline } from '../components/left/Timeline';
 import { BeforeAfter } from '../components/left/BeforeAfter';
 import { Calculators } from '../components/left/Calculators';
@@ -29,20 +32,45 @@ function Clock() {
   );
 }
 
-/** Шапка приёма: пациент, предохранители (аллергия, беременность), таймер, история и фото. */
-export function VisitTopbar({ onHistory }: { onHistory: () => void }) {
+/** Кто ведёт приём: имя и специальность печатаются в заключении, рецепте и памятке. */
+function DoctorSelect() {
+  const doctor = useEnc((s) => s.doctor ?? null);
+  const locked = useEnc((s) => s.status === 'SIGNED');
+  const list = useDoctors();
+  const known = !doctor || list.some((d) => d.id === doctor.id && d.name === doctor.name);
+  return (
+    <label className={`v-top__doc${doctor ? '' : ' is-empty'}`} title={tr('Врач печатается в документах пациента')}>
+      <span>{tr('Врач')}</span>
+      <select
+        value={doctor ? doctor.id || '-' : ''}
+        disabled={locked}
+        onChange={(e) => {
+          const d = list.find((x) => x.id === e.target.value);
+          if (d) setVisitDoctor({ id: d.id, name: d.name, title: d.title });
+        }}
+      >
+        {!doctor && <option value="">{tr('Выберите врача')}</option>}
+        {doctor && !known && <option value={doctor.id || '-'}>{doctor.name}</option>}
+        {list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** Шапка приёма: пациент, предохранители (аллергия, беременность), врач, таймер, история и фото. */
+export function VisitTopbar({ onHistory }: { onHistory?: () => void }) {
   const p = useEnc((s) => s.patient);
   const type = useEnc((s) => s.appointmentType);
   return (
     <header className="v-top">
       {server.online && (
-        <a className="v-btn v-btn--soft" href="#/"><Icon name="arrowLeft" size={18} /> {tr('Очередь')}</a>
+        <a className="v-top__back" href="#/" title={tr('К очереди')}><Icon name="arrowLeft" size={20} /> <span>{tr('Очередь')}</span></a>
       )}
       <div className="v-top__who">
-        <h1 className="v-top__name">{p.fullName}</h1>
+        <h1 className="v-top__name" title={p.fullName}>{p.fullName}</h1>
         <span className="v-top__meta">
-          {tr(p.sex === 'F' ? tr('Ж') : tr('М'))} · {ageText(formatAge(p.birthDate))} · {tr(type === 'PRIMARY' ? tr('первичный приём') : type === 'TELEMEDICINE' ? tr('телемедицина') : tr('повторный приём'))}
-          {p.address ? <> · <span className="v-top__addr">{p.address}</span></> : null}
+          {p.sex === 'F' ? tr('Ж') : tr('М')}, {ageText(formatAge(p.birthDate))}, {type === 'PRIMARY' ? tr('первичный приём') : type === 'TELEMEDICINE' ? tr('телемедицина') : tr('повторный приём')}
+          {p.address ? <span className="v-top__addr">, {p.address}</span> : null}
         </span>
       </div>
       <div className="v-top__alerts">
@@ -50,9 +78,10 @@ export function VisitTopbar({ onHistory }: { onHistory: () => void }) {
         {p.isPregnantOrLactating && <span className="v-alert"><Icon name="alert" size={18} /> <span className="v-alert__txt">{tr('Беременность / лактация')}</span></span>}
         {p.activeRetinoids && <span className="v-alert v-alert--warn" title={tr('Текущий приём системных ретиноидов: контроль биохимии и теста на беременность')}><span className="v-alert__txt">{tr('Ретиноиды: АЛТ / ХГЧ')}</span></span>}
       </div>
+      <DoctorSelect />
       <Clock />
       <LangSwitch compact />
-      <button type="button" className="v-btn v-btn--line v-top__hist" onClick={onHistory} title={tr('История и фото')}><Icon name="columns" size={18} /> <span>{tr('История и фото')}</span></button>
+      {onHistory && <button type="button" className="bar-btn bar-btn--text v-top__hist" onClick={onHistory} title={tr('История и фото')}><Icon name="columns" size={18} /> <span>{tr('История и фото')}</span></button>}
     </header>
   );
 }
@@ -63,12 +92,9 @@ export function VisitStepper({ active, done, onPick }: { active: number; done: b
       {STEP_TITLES.map((t, i) => {
         const isDone = i !== active && done[i];
         return (
-          <button key={t} type="button" className={`v-steps__item${i === active ? ' is-active' : ''}${isDone ? ' is-done' : ''}`} aria-current={i === active ? 'step' : undefined} onClick={() => onPick(i)}>
-            <span className="v-steps__head">
-              <span className="v-steps__dot">{isDone ? <Icon name="check" size={16} /> : i + 1}</span>
-              <span className="v-steps__title">{tr(t)}</span>
-            </span>
-            <span className="v-steps__bar" />
+          <button key={t} type="button" className={`v-steps__item${i === active ? ' is-active' : ''}${isDone ? ' is-done' : ''}`} aria-current={i === active ? 'step' : undefined} title={`Alt + ${i + 1}`} onClick={() => onPick(i)}>
+            <span className="v-steps__dot">{isDone ? <Icon name="check" size={16} /> : i + 1}</span>
+            <span className="v-steps__title">{tr(t)}</span>
           </button>
         );
       })}
@@ -86,6 +112,12 @@ function Saved() {
     offline: tr('Офлайн: сохраняется на этом компьютере'),
     conflict: tr('Конфликт версий — обновите карту'),
   }[saveState];
+  if (saveState === 'conflict')
+    return (
+      <button type="button" className="v-foot__saved is-conflict" title={tr('Загрузить актуальную версию с сервера')} onClick={() => void openEncounter(encounter.get().encounterId)}>
+        <Icon name="alert" size={16} /> {text}
+      </button>
+    );
   return <span className={`v-foot__saved is-${saveState}`} aria-live="polite"><Icon name="check" size={16} /> {text}</span>;
 }
 
@@ -105,11 +137,44 @@ export function VisitFooter({ step, onStep, onFinish, extra }: { step: number; o
           {tr('Далее: {step}', { step: tr(STEP_TITLES[step + 1]) })} <Icon name="arrowRight" size={18} />
         </button>
       ) : (
-        <button type="button" className="v-btn v-btn--ink v-btn--lg" onClick={onFinish}>
-          {tr('Сформировать документы')} <Icon name="arrowRight" size={18} />
+        <button type="button" className="v-btn v-btn--line v-btn--lg" onClick={onFinish} title="Ctrl + Enter">
+          <Icon name="printer" size={18} /> {tr('Документы и печать')}
         </button>
       )}
     </footer>
+  );
+}
+
+const STATUS_OPTS: { value: EncounterStatus; label: string }[] = [
+  { value: 'WAITING', label: 'Ожидает' },
+  { value: 'IN_PROGRESS', label: 'На приёме' },
+  { value: 'COMPLETED', label: 'Завершён' },
+];
+
+/** Строка под шапкой в виде «Одним листом»: сохранение, статус визита, видео и документы. */
+export function SheetBar({ onLayout }: { onLayout: () => void }) {
+  const status = useEnc((s) => s.status);
+  const encId = useEnc((s) => s.encounterId);
+  const openDocs = () => ui.set((u) => { u.docsModalOpen = true; });
+  const setStatus = (v: EncounterStatus) => {
+    if (v === 'COMPLETED') return openDocs();
+    encounter.set((s) => {
+      if (v === 'IN_PROGRESS' && s.status === 'WAITING') s.startedAt = Date.now();
+      s.status = v;
+    });
+    void setEncounterStatus(encId, v).then((r) => encounter.set((s) => { if (r.startedAt) s.startedAt = r.startedAt; }));
+  };
+  return (
+    <div className="visitbar">
+      <Saved />
+      <Segmented size="sm" ariaLabel={tr('Статус визита')} options={STATUS_OPTS} value={status === 'SIGNED' ? 'COMPLETED' : status} onChange={setStatus} />
+      <span className="v-foot__spacer" />
+      <button type="button" className="v-btn v-btn--soft v-btn--sm" title={tr('Телемедицинская видеоконсультация (комната Jitsi Meet для этого визита)')} onClick={() => window.open(`https://meet.jit.si/dermemr-${encId}`, '_blank', 'noopener')}>
+        <Icon name="video" size={16} /> {tr('Видео')}
+      </button>
+      <button type="button" className="v-btn v-btn--soft v-btn--sm" onClick={onLayout} title={tr('Приём по страницам')}><Icon name="steps" size={16} /> {tr('По страницам')}</button>
+      <button type="button" className="v-btn v-btn--ink v-btn--sm" onClick={openDocs} title="Ctrl + Enter"><Icon name="printer" size={16} /> {tr('Документы и печать')}</button>
+    </div>
   );
 }
 
@@ -148,7 +213,7 @@ export function CalcModal({ open, onClose }: { open: boolean; onClose: () => voi
           <h2 className="v-card__title">{tr('Индексы тяжести')}</h2>
           <button type="button" className="v-btn v-btn--soft" onClick={onClose}><Icon name="x" size={18} /> {tr('Готово')}</button>
         </div>
-        <Calculators />
+        <Calculators bare />
         <p className="v-muted">{tr('«Вставить в диагноз» сохраняет индекс в карте; степень тяжести подставится автоматически.')}</p>
       </div>
     </div>
@@ -162,6 +227,8 @@ export function useAutoStart(id: string, ready: boolean) {
     const s = encounter.get();
     if (s.encounterId !== id || s.status !== 'WAITING') return;
     encounter.set((d) => { d.status = 'IN_PROGRESS'; d.startedAt = Date.now(); });
+    // врач тот же, что вёл прошлый приём на этом компьютере; сменить можно в шапке
+    if (!s.doctor) void lastDoctor().then((d) => { if (d && encounter.get().encounterId === id && !encounter.get().doctor) setVisitDoctor({ id: d.id, name: d.name, title: d.title }); });
     if (server.online) void setEncounterStatus(id, 'IN_PROGRESS').then((r) => encounter.set((d) => { if (r.startedAt) d.startedAt = r.startedAt; })).catch(() => undefined);
   }, [id, ready]);
 }

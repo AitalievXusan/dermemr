@@ -4,7 +4,7 @@ import { navigate } from '../lib/router';
 import { toast } from '../state';
 import { COURSE_DAYS, courseDay, ddmmyyyy, type DayCourse } from '../data/dayHospital';
 import { Icon } from '../components/ui/Icon';
-import { TopBar } from './QueuePage';
+import { TopBar } from '../components/ui/TopBar';
 import { ageText, getLang, tr } from '../lib/i18n';
 import { lastCourseSave } from './DayCoursePage';
 

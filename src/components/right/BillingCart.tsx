@@ -63,8 +63,7 @@ export function BillingCart() {
       <ul className="cart">
         {visible.map((i) => (
           <li key={i.id} className="cart__row">
-            <div className="cart__name">{serviceName(i)}</div>
-            <span className="cart__code mono">{i.serviceCode}{i.source === 'AUTO_FROM_SOAP' ? tr(' · из протокола') : ''}</span>
+            <div className="cart__name" title={i.serviceCode}>{serviceName(i)}</div>
             <span className="cart__controls">
               <Stepper value={i.quantity} onChange={(v) => setServiceQty(i.id, v)} />
               <PriceCell item={i} className="cart__price" />

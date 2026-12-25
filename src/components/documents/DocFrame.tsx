@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { DOC_CSS, DOC_FONTS } from './docStyles';
+import { DOC_CSS, docFontsHref } from './docStyles';
 
 export interface DocFrameHandle {
   print: () => void;
@@ -24,7 +24,7 @@ export const DocFrame = forwardRef<DocFrameHandle, { children: ReactNode; widthP
       doc.open();
       doc.write(
         `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${title}</title>` +
-          `<link rel="stylesheet" href="${DOC_FONTS}"><style>${DOC_CSS}@page{${pageCss}}</style></head><body></body></html>`,
+          `<link rel="stylesheet" href="${docFontsHref(new URL(import.meta.env.BASE_URL, window.location.href).href)}"><style>${DOC_CSS}@page{${pageCss}}</style></head><body></body></html>`,
       );
       doc.close();
       setBody(doc.body);

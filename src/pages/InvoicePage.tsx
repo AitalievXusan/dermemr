@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { deleteInvoice, fetchInvoices, fetchPatients, getInvoice, saveInvoice, saveInvoiceSettings, type PatientBrief } from '../lib/api';
 import { navigate } from '../lib/router';
-import { createStore, useStore } from '../lib/store';
+import { useStore } from '../lib/store';
+import { draft, resetDraft } from '../lib/invoiceDraft';
+import { setDoctors } from '../lib/doctors';
 import { dateRu } from '../lib/format';
 import { getLang, money, useT } from '../lib/i18n';
 import { Field, Segmented, Stepper } from '../components/ui/controls';
@@ -13,18 +15,11 @@ import {
   DEFAULT_INVOICE_SETTINGS, LAB_GROUPS, invName, invoiceNo, invoiceTotal, itemCustom, itemFromDoctor, itemFromPrice, searchServices, sortItems,
   type Invoice, type InvoiceDoctor, type InvoiceItem, type InvoicePatient, type InvoiceSettings,
 } from '../data/invoice';
-import { normalizePhone, TopBar } from './QueuePage';
+import { TopBar } from '../components/ui/TopBar';
+import { normalizePhone } from '../lib/phone';
 
 // Счёт на оплату: пациент → врач → анализы → печать. Справа всегда видны выбранные услуги и сумма.
 
-interface Draft { id: string | null; number: number | null; date: string; patient: InvoicePatient; items: InvoiceItem[] }
-
-const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const emptyDraft = (): Draft => ({ id: null, number: null, date: localToday(), patient: { fio: '', birthDate: '', sex: '', phone: '', address: '' }, items: [] });
-
-/** Черновик переживает переход в другой раздел: можно открыть очередь и вернуться к выбору. */
-const draft = createStore<Draft>(emptyDraft());
-const reset = (d: Draft = emptyDraft()) => draft.set((s) => { Object.assign(s, d); });
 const patch = (p: Partial<InvoicePatient>) => draft.set((s) => { s.patient = { ...s.patient, ...p }; });
 const setItems = (f: (xs: InvoiceItem[]) => InvoiceItem[]) => draft.set((s) => { s.items = f(s.items); });
 const patchItem = (id: string, p: Partial<InvoiceItem>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
@@ -183,16 +178,16 @@ export function InvoicePage({ id }: { id: string | null }) {
   const search = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetchInvoices().then((r) => { setSettings(r.settings); setRecent(r.invoices); }).catch((e) => toast(`${t('Не удалось загрузить счета')}: ${(e as Error).message}`, 'danger'));
+    fetchInvoices().then((r) => { setSettings(r.settings); setDoctors(r.settings.doctors); setRecent(r.invoices); }).catch((e) => toast(`${t('Не удалось загрузить счета')}: ${(e as Error).message}`, 'danger'));
     fetchPatients().then(setPatients).catch(() => { /* данные пациента можно ввести вручную */ });
   }, []);
 
   // «Счёт» в меню после выписанного счёта начинает новый: прежний нельзя случайно переписать на другого пациента
   useEffect(() => {
-    if (!id) { if (draft.get().id) reset(); return; }
+    if (!id) { if (draft.get().id) resetDraft(); return; }
     if (draft.get().id === id) return;
     getInvoice(id)
-      .then((x) => reset({ id: x.id, number: x.number, date: x.date, patient: { ...x.patient }, items: x.items.map((i) => ({ ...i })) }))
+      .then((x) => resetDraft({ id: x.id, number: x.number, date: x.date, patient: { ...x.patient }, items: x.items.map((i) => ({ ...i })) }))
       .catch((e) => { toast(`${t('Не удалось открыть счёт')}: ${(e as Error).message}`, 'danger'); navigate('/invoice'); });
   }, [id]);
 
@@ -217,7 +212,7 @@ export function InvoicePage({ id }: { id: string | null }) {
   };
   const startNew = () => {
     if (dirtyNew && !window.confirm(t('Очистить выбор и начать новый счёт?'))) return;
-    reset();
+    resetDraft();
     setQ('');
     navigate('/invoice');
   };
@@ -226,7 +221,7 @@ export function InvoicePage({ id }: { id: string | null }) {
     try {
       await deleteInvoice(x.id);
       setRecent((xs) => xs.filter((y) => y.id !== x.id));
-      if (draft.get().id === x.id) { reset(); navigate('/invoice'); }
+      if (draft.get().id === x.id) { resetDraft(); navigate('/invoice'); }
     } catch (e) {
       toast(`${t('Не удалось удалить')}: ${(e as Error).message}`, 'danger');
     }
@@ -244,7 +239,7 @@ export function InvoicePage({ id }: { id: string | null }) {
             <button type="button" className="v-btn v-btn--line" onClick={startNew}><Icon name="plus" size={18} /> {t('Новый счёт')}</button>
           </div>
         </div>
-        {setOpen && <SettingsPanel value={settings} onSaved={setSettings} onClose={() => setSetOpen(false)} />}
+        {setOpen && <SettingsPanel value={settings} onSaved={(x) => { setSettings(x); setDoctors(x.doctors); }} onClose={() => setSetOpen(false)} />}
         <div className="inv-grid">
           <div className="inv-main">
             <PatientBlock patients={patients} />

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { login } from '../lib/api';
 import { useT } from '../lib/i18n';
+import { Brand } from '../components/ui/Brand';
 import { LangSwitch } from '../components/ui/Flags';
 
 /** Вход в облачную версию по общему паролю клиники. */
@@ -24,11 +25,12 @@ export function LoginPage() {
   };
   return (
     <div className="login">
-      <form className="login__card" onSubmit={submit}>
+      <div className="login__col">
         <div className="login__top">
-          <span className="login__brand">Dermaclinic</span>
+          <Brand size={48} />
           <LangSwitch compact />
         </div>
+      <form className="login__card" onSubmit={submit}>
         <h1 className="login__title">{t('Вход в DermEMR')}</h1>
         <p className="login__hint">{t('Введите пароль клиники')}</p>
         <input
@@ -44,6 +46,7 @@ export function LoginPage() {
         {error && <p className="login__error" role="alert">{error}</p>}
         <button type="submit" className="btn btn--accent btn--tall login__btn" disabled={busy || !password}>{busy ? t('Вход…') : t('Войти')}</button>
       </form>
+      </div>
     </div>
   );
 }

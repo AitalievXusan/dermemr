@@ -9,6 +9,9 @@ export const timeHHMM = (iso: string | number | Date) =>
 export const dateRu = (iso: string | number | Date) =>
   new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
+/** Балл индекса по-русски: 14.8 → «14,8». */
+export const decimal = (v: number | undefined) => (v == null ? '' : String(v).replace('.', ','));
+
 export const mmss = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   const m = Math.floor(s / 60);

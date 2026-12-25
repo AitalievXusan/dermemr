@@ -23,7 +23,7 @@ export function CdssModal() {
       <div className={`stop${blocking ? '' : ' stop--warn'}`}>
         <div className="stop__head">
           <Icon name="alert" />
-          <h2>{blocking ? tr('Назначение заблокировано') : tr('Предупреждение CDSS')}</h2>
+          <h2>{blocking ? tr('Назначение заблокировано') : tr('Проверьте назначение')}</h2>
         </div>
         <p className="stop__drug">{cdss.drugName}</p>
         <ul className="stop__list">

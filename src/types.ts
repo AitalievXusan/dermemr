@@ -26,7 +26,9 @@ export interface Patient {
   sex: 'F' | 'M';
   birthDate: string; // ISO
   cardNumber: string;
-  fitzpatrick: 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI';
+  /** Пусто — врач ещё не определил. */
+  fitzpatrick: 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | '';
+  /** 0 — вес не указан: дозы на кг не считаются. */
   weightKg: number;
   allergies: string[];
   isPregnantOrLactating: boolean;
@@ -193,8 +195,12 @@ export interface PreviousVisit {
   previousTherapySummary: string;
 }
 
+/** Врач, который ведёт приём: имя и специальность печатаются в документах. */
+export interface VisitDoctor { id: string; name: string; title: string }
+
 export interface EncounterState {
   encounterId: string;
+  doctor?: VisitDoctor | null;
   appointmentType: 'PRIMARY' | 'FOLLOW_UP' | 'TELEMEDICINE';
   history: HistoryItem[];
   previousVisit: PreviousVisit | null;

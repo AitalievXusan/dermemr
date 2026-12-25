@@ -1,12 +1,13 @@
+import type { ReactNode } from 'react';
 import type { EncounterState, Projection } from '../../types';
 import { formatAge } from '../../lib/calculators';
 import { dateRu, timeHHMM } from '../../lib/format';
 import { qrSvg } from '../../lib/qr';
-import { groupByTimeOfDay, memoFor, plainDiagnosis, rxDrugs, type DayStep } from '../../lib/documents';
+import { groupByTimeOfDay, memoFor, plainDiagnosis, rxDrugs, testsToDo, type DayStep } from '../../lib/documents';
 import { BodySilhouette } from './BodySilhouette';
 import { dermatoscopyText, LESION_LABELS, morphologySentence } from '../../lib/clinicalText';
 import type { MediaItem } from '../left/media';
-import { money } from '../../lib/i18n';
+import { LOGO_MARK } from './logo';
 
 // HTML-шаблоны документов (DESIGN §7, SPEC §5). В проде тот же JSX рендерится на сервере
 // (renderToStaticMarkup → Playwright page.pdf()).
@@ -18,14 +19,38 @@ export const CLINIC = {
   address: 'г. Ташкент, ул. Буюк Ипак Йули, 185',
   phone: '+998 77 370 15 15',
   license: '',
-  doctor: 'Соколова Елена Андреевна',
-  doctorTitle: 'врач-дерматовенеролог, высшая категория',
+  instagram: '@dermaclinic.uz',
+  site: 'www.dermaclinic.uz',
 };
+
+/** Врач в документах — тот, кто выбран в карте приёма. Не выбран: строка, чтобы вписать от руки. */
+const BLANK = '______________________________';
+export const visitDoctorLine = (s: Pick<EncounterState, 'doctor'>) => (s.doctor?.name ? `${s.doctor.name}${s.doctor.title ? `, ${s.doctor.title}` : ''}` : BLANK);
+
+/** Документы всегда на русском, какой бы язык ни был в программе. */
+const money = (v: number) => `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Math.round(v))} сум`;
+const num = (v: number | string) => String(v).replace('.', ',');
 
 const COURSE = { ACUTE: 'острое', SUBACUTE: 'подострое', CHRONIC: 'хроническое' } as const;
 const DISTR = { LIMITED: 'ограниченный', DISSEMINATED: 'распространенный', UNIVERSAL: 'универсальный' } as const;
-const STAGE = { PROGRESSIVE: 'прогрессирующая', STATIONARY: 'стационарная', REGRESSIVE: 'регрессирующая' } as const;
+const STAGE = { PROGRESSIVE: 'прогрессирующая', REGRESSIVE: 'регрессирующая' } as const;
 const SEV = { MILD: 'легкая', MODERATE: 'средняя', SEVERE: 'тяжелая' } as const;
+
+/** «Высыпания, зуд, интенсивность зуда по ВАШ 7/10, нарушение сна.» — пустого не печатаем. */
+function complaintText(S: EncounterState['soap']['subjective']): string {
+  const t = [S.complaintTags.join(', '), S.itchVasScore > 0 && `интенсивность зуда по ВАШ ${S.itchVasScore}/10`, S.sleepDisturbance && 'нарушение сна'].filter(Boolean).join(', ');
+  return t && `${t[0].toUpperCase()}${t.slice(1)}.`;
+}
+
+/** «Течение хроническое, процесс распространенный, симметричный.» — только то, что врач отметил. */
+function processText(O: EncounterState['soap']['objective']): string {
+  const parts = [
+    O.processCourse && `течение ${COURSE[O.processCourse]}`,
+    O.distribution && `процесс ${DISTR[O.distribution]}`,
+    O.symmetry && (O.symmetry === 'SYMMETRIC' ? 'симметричный' : 'асимметричный'),
+  ].filter(Boolean) as string[];
+  return parts.length ? `${parts[0][0].toUpperCase()}${parts.join(', ').slice(1)}.` : '';
+}
 
 export function verificationHash(state: EncounterState): string {
   const str = JSON.stringify(state.soap) + state.encounterId;
@@ -40,7 +65,7 @@ export function verificationHash(state: EncounterState): string {
 
 /** QR-код проверки подлинности: ведет на страницу /verify/<hash> сервера клиники. */
 function QrMark({ url, size = 22 }: { url: string; size?: number }) {
-  return <span className="qr" dangerouslySetInnerHTML={{ __html: qrSvg(url, { color: '#1B3B2E', sizeCss: `${size}mm` }) }} />;
+  return <span className="qr" dangerouslySetInnerHTML={{ __html: qrSvg(url, { color: '#0F3437', sizeCss: `${size}mm` }) }} />;
 }
 
 export const verifyUrlFor = (base: string, hash: string) => `${base.replace(/\/$/, '')}/verify/${hash}`;
@@ -55,24 +80,28 @@ function PatientHeaderA4({ state, title, verifyBase }: { state: EncounterState; 
   const hash = verificationHash(state);
   return (
     <>
-      <div className="a4__clinic">
-        <div>
-          <div className="a4__clinic-name">{CLINIC.name}</div>
-          <div className="a4__clinic-meta">{[CLINIC.legal, CLINIC.address, CLINIC.phone].filter(Boolean).join(' · ')}</div>
-          {CLINIC.license && <div className="a4__clinic-meta">{CLINIC.license}</div>}
+      <header className="a4__clinic">
+        <img src={LOGO_MARK} alt="" />
+        <div className="a4__brand">
+          <div className="a4__clinic-name"><b>DERMA</b>CLINIC</div>
+          <div className="a4__clinic-sub">ЦЕНТР ДЕРМАТОЛОГИИ И ЭСТЕТИКИ</div>
         </div>
-        <div>
-          <QrMark url={verifyUrlFor(verifyBase, hash)} size={18} />
+        <div className="a4__clinic-meta">
+          {[CLINIC.legal, CLINIC.address, CLINIC.phone, CLINIC.site, CLINIC.license].filter(Boolean).map((x) => <div key={x}>{x}</div>)}
         </div>
-      </div>
+        <div className="a4__check">
+          <QrMark url={verifyUrlFor(verifyBase, hash)} size={16} />
+          <div className="qr-cap">проверка документа</div>
+        </div>
+      </header>
       <div className="a4__title">{title}</div>
       <div className="a4__passport avoid">
         <div><span className="a4__k">Амбулаторная карта</span><span className="mono">{p.cardNumber}</span></div>
         <div><span className="a4__k">Дата и время осмотра</span><span className="mono">{dateRu(state.startedAt)} {timeHHMM(state.startedAt)}</span></div>
         <div><span className="a4__k">Пол / возраст</span>{p.sex === 'F' ? 'женский' : 'мужской'}, {formatAge(p.birthDate)}</div>
         <div className="w8"><span className="a4__k">Пациент</span><strong>{p.fullName}</strong>, д. р. <span className="mono">{dateRu(p.birthDate)}</span></div>
-        <div><span className="a4__k">Фототип</span>{p.fitzpatrick} по Фитцпатрику</div>
-        <div className="w8"><span className="a4__k">Врач</span>{CLINIC.doctor}, {CLINIC.doctorTitle}</div>
+        <div><span className="a4__k">Фототип</span>{p.fitzpatrick ? `${p.fitzpatrick} по Фитцпатрику` : 'не определён'}</div>
+        <div className="w8"><span className="a4__k">Врач</span>{visitDoctorLine(state)}</div>
         <div><span className="a4__k">Аллергоанамнез</span>{p.allergies.join(', ') || 'не отягощен'}</div>
         {p.address && <div className="w8"><span className="a4__k">Адрес</span>{p.address}</div>}
       </div>
@@ -80,24 +109,16 @@ function PatientHeaderA4({ state, title, verifyBase }: { state: EncounterState; 
   );
 }
 
-function SignatureFooter({ state, verifyBase }: { state: EncounterState; verifyBase: string }) {
+function SignatureFooter({ state }: { state: EncounterState }) {
   const hash = verificationHash(state);
   return (
     <div className="a4__foot avoid">
       <div>
         <div className="a4__sign" />
-        <span className="a4__k">Подпись врача / М. П.</span>
+        <div>{state.doctor?.name ? visitDoctorLine(state) : 'Врач (Ф. И. О.)'}</div>
+        <span className="a4__k">Подпись врача, М. П.</span>
       </div>
-      <div className="a4__ukep">
-        <strong>Документ подписан УКЭП</strong><br />
-        Владелец: {CLINIC.doctor}<br />
-        Сертификат: <span className="mono">01D8 7A3F … 9C21</span><br />
-        Действителен: <span className="mono">12.03.2026 – 12.03.2027</span>
-      </div>
-      <div>
-        <QrMark url={verifyUrlFor(verifyBase, hash)} size={20} />
-        <div className="qr-cap mono">{hash.slice(0, 8)}-{hash.slice(8)}</div>
-      </div>
+      <div className="a4__code"><span className="a4__k">Код проверки</span>{hash.slice(0, 8)}-{hash.slice(8)}</div>
     </div>
   );
 }
@@ -107,18 +128,19 @@ export interface DocProps { state: EncounterState; verifyBase: string }
 export function SummaryA4({ state, photos, verifyBase }: DocProps & { photos: MediaItem[] }) {
   const { subjective: S, objective: O, assessment: A, plan: P } = state.soap;
   const d = A.primaryDiagnosis;
-  const proj = usedProjections(state).filter((p) => p === 'FRONT' || p === 'BACK').slice(0, 2);
+  const proj = usedProjections(state);
   const markersOf = (p: Projection) => state.markers.filter((m) => m.projection === p);
   const slot = (arr: string[], s: string) => (arr.includes(s) ? '●' : '');
-  const prescribed = P.proceduresAndLabs.filter((x) => x.category === 'PRESCRIBED');
+  const tests = testsToDo(state);
+  const complaints = complaintText(S);
   const dermPhotos = state.docs.attachDermatoscopy ? photos.filter((ph) => ph.includeInPdf).slice(0, 4) : [];
 
   return (
     <div className="a4">
       <PatientHeaderA4 state={state} verifyBase={verifyBase} title="Консультативное заключение врача-дерматовенеролога" />
 
-      <h2>Жалобы и анамнез</h2>
-      <p><span className="lbl">Жалобы:</span> {S.complaintTags.join(', ') || '—'}. Интенсивность зуда по ВАШ: <span className="mono">{S.itchVasScore}/10</span>{S.sleepDisturbance ? ', нарушение сна' : ''}.</p>
+      {(complaints || S.anamnesisMorbi || S.anamnesisVitae || S.previousTherapySummary) && <h2>Жалобы и анамнез</h2>}
+      {complaints && <p><span className="lbl">Жалобы:</span> {complaints}</p>}
       {S.anamnesisMorbi && <p><span className="lbl">Анамнез заболевания:</span> {S.anamnesisMorbi}</p>}
       {S.anamnesisVitae && <p><span className="lbl">Анамнез жизни:</span> {S.anamnesisVitae}</p>}
       {S.previousTherapySummary && <p><span className="lbl">Ранее проведенная терапия:</span> {S.previousTherapySummary}</p>}
@@ -127,15 +149,13 @@ export function SummaryA4({ state, photos, verifyBase }: DocProps & { photos: Me
       <div className="a4__status">
         <div>
           <p>
-            Течение {O.processCourse ? COURSE[O.processCourse] : '—'}, процесс {O.distribution ? DISTR[O.distribution] : '—'}
-            {O.symmetry ? (O.symmetry === 'SYMMETRIC' ? ', симметричный' : ', асимметричный') : ''}.
-            {' '}{morphologySentence(O.primaryElements, O.secondaryElements)}
+            {processText(O)} {morphologySentence(O.primaryElements, O.secondaryElements)}
           </p>
           {O.localizationText && <p><span className="lbl">Локализация:</span> {O.localizationText}</p>}
           {O.statusLocalis && <p>{O.statusLocalis}</p>}
           {O.bordersDescription && <p>{O.bordersDescription}</p>}
           {state.markers.map((m) => m.description && (
-            <p key={m.id}><span className="mono">#{m.number}</span> {m.anatomyLabel} ({LESION_LABELS[m.lesionType].toLowerCase()}): {m.description}</p>
+            <p key={m.id}><span className="lbl">№{m.number}</span> {m.anatomyLabel} ({LESION_LABELS[m.lesionType].toLowerCase()}): {m.description}</p>
           ))}
           {Object.keys(O.dermatoscopy).length > 0 && (
             <p><span className="lbl">Дерматоскопия:</span>{' '}
@@ -146,7 +166,7 @@ export function SummaryA4({ state, photos, verifyBase }: DocProps & { photos: Me
         </div>
         <div>
           <div className="a4__map">
-            {proj.map((p) => <BodySilhouette key={p} projection={p} markers={markersOf(p)} />)}
+            {proj.map((p) => <BodySilhouette key={p} className={p === 'HANDS_FEET' ? 'is-wide' : undefined} projection={p} markers={markersOf(p)} />)}
           </div>
           {dermPhotos.length > 0 && (
             <div className="a4__photos">
@@ -155,7 +175,7 @@ export function SummaryA4({ state, photos, verifyBase }: DocProps & { photos: Me
                 return (
                   <figure key={ph.id} className="a4__photo">
                     <img src={ph.url} alt="" />
-                    <span className="mono">#{mk?.number ?? '—'} · {dateRu(ph.date)}</span>
+                    <span className="mono">{mk ? `№${mk.number}, ` : ''}{dateRu(ph.date)}</span>
                   </figure>
                 );
               })}
@@ -168,11 +188,9 @@ export function SummaryA4({ state, photos, verifyBase }: DocProps & { photos: Me
       <p className="a4__dx avoid">
         <span className="mono">{d.icd10Code || '—'}</span> {d.icd10Name}
         {d.clinicalForm ? `. ${d.clinicalForm}` : ''}
-        {d.stage ? (/^L80/i.test(d.icd10Code) && d.stage === 'STATIONARY' ? ', стадия ремиссии' : `, ${STAGE[d.stage]} стадия`) : ''}
+        {d.stage ? (d.stage === 'STATIONARY' ? ', стадия ремиссии' : `, ${STAGE[d.stage]} стадия`) : ''}
         {d.severity ? `, ${SEV[d.severity]} степень тяжести` : ''}.
-        {Object.entries(A.calculators).map(([k, v]) => (
-          <span key={k} className="mono"> {k} {v!.score}{v!.bsaPercent != null ? `, BSA ${v!.bsaPercent}%` : ''};</span>
-        ))}
+        {Object.keys(A.calculators).length > 0 && ` ${Object.entries(A.calculators).map(([k, v]) => `${k} ${num(v!.score)}${v!.bsaPercent != null ? `, BSA ${num(v!.bsaPercent)}%` : ''}`).join('; ')}.`}
       </p>
       {A.secondaryDiagnoses.length > 0 && <p><span className="lbl">Сопутствующие:</span> {A.secondaryDiagnoses.map((x) => `${x.icd10Code} ${x.icd10Name}`).join('; ')}</p>}
       {A.showDiffInPdf && A.differentialDiagnosis && <p><span className="lbl">Дифференциальный диагноз:</span> {A.differentialDiagnosis}</p>}
@@ -181,7 +199,7 @@ export function SummaryA4({ state, photos, verifyBase }: DocProps & { photos: Me
       {(P.topicalTherapy.length > 0 || P.systemicTherapy.length > 0 || P.extemporalPrescriptions.length > 0) && (
         <table className="avoid">
           <thead>
-            <tr><th>Препарат / Форма</th><th>Зона нанесения / Режим</th><th className="c">Утро</th><th className="c">День</th><th className="c">Вечер</th><th>Курс</th></tr>
+            <tr><th>Препарат</th><th>Куда и как часто</th><th className="c">Утро</th><th className="c">День</th><th className="c">Вечер</th><th>Курс</th></tr>
           </thead>
           <tbody>
             {P.topicalTherapy.map((t) => (
@@ -229,63 +247,64 @@ export function SummaryA4({ state, photos, verifyBase }: DocProps & { photos: Me
         </table>
       )}
       <p style={{ marginTop: '3mm' }}>
-        <span className="lbl">Рекомендованная диагностика:</span> {prescribed.map((x) => x.name).join('; ') || 'не требуется'}.
+        <span className="lbl">Рекомендованная диагностика:</span> {tests.join('; ') || 'не требуется'}.
       </p>
       <p><span className="lbl">Контрольная явка:</span> через <span className="mono">{P.followUpDays}</span> дн.</p>
       {P.generalRecommendations && <p><span className="lbl">Рекомендации:</span> {P.generalRecommendations}</p>}
 
-      <SignatureFooter state={state} verifyBase={verifyBase} />
+      <SignatureFooter state={state} />
+    </div>
+  );
+}
+
+/**
+ * Рецепт по приказу министра здравоохранения РУз № 121 от 01.07.2020 (рег. № 3277, lex.uz/docs/4880063):
+ * слева вверху — название и адрес клиники, справа вверху — лицензия частной клиники (п. 17), срок действия — 30 дней (п. 23).
+ */
+function RxBlank({ state, title, children }: { state: EncounterState; title: string; children: ReactNode }) {
+  const p = state.patient;
+  return (
+    <div className="rx-blank avoid">
+      <div className="rx-blank__top">
+        <div><strong>{CLINIC.name}</strong><br />{CLINIC.address}<br />{CLINIC.phone}</div>
+        <div>{CLINIC.license || <>Лицензия № ______________<br />от ____________ до ____________</>}</div>
+      </div>
+      <h3>{title}</h3>
+      <div className="row"><span className="k">Дата выписки</span><span>{dateRu(state.startedAt)}</span></div>
+      <div className="row"><span className="k">Пациент</span><span>{p.fullName}, {formatAge(p.birthDate)}</span></div>
+      <div className="row"><span className="k">Врач</span><span>{state.doctor?.name ? visitDoctorLine(state) : ''}</span></div>
+      <div className="rp">{children}</div>
+      <div className="rx-blank__sign"><span>Подпись и личная печать врача</span><span>Действителен 30 дней со дня выписки</span></div>
     </div>
   );
 }
 
 export function PrescriptionsA4({ state }: DocProps) {
-  const drugs = rxDrugs(state);
-  const p = state.patient;
   return (
     <div className="a4">
-      {drugs.map((d, i) => (
-        <div key={d.name + i} className="rx-blank avoid">
-          <h3>Рецепт · форма № 107-1/у</h3>
-          <div className="row"><span className="k">Серия / номер</span><span className="mono">45 АТ № {String(1048 + i).padStart(6, '0')}</span></div>
-          <div className="row"><span className="k">Дата выписки</span><span className="mono">{dateRu(state.startedAt)}</span></div>
-          <div className="row"><span className="k">Пациент</span><span>{p.fullName}, {formatAge(p.birthDate)}</span></div>
-          <div className="row"><span className="k">Врач</span><span>{CLINIC.doctor}</span></div>
-          <div className="rp">
-            <div><strong>Rp.:</strong> {d.name}</div>
-            <div><strong>D.t.d.</strong> {d.form} — на курс {d.days} дн.</div>
-            <div><strong>S.:</strong> {d.sig}</div>
-          </div>
-          <div className="row"><span className="k">Срок действия</span><span>60 дней</span></div>
-          <div className="row"><span className="k">Подпись и печать врача</span><span /></div>
-        </div>
+      {rxDrugs(state).map((d, i) => (
+        <RxBlank key={d.name + i} state={state} title="Рецепт">
+          <div><strong>Rp.:</strong> {d.name}</div>
+          <div><strong>D.t.d.</strong> {d.form}, на курс {d.days} дн.</div>
+          <div><strong>S.</strong> {d.sig}</div>
+        </RxBlank>
       ))}
     </div>
   );
 }
 
 export function ExtemporalRxA4({ state }: DocProps) {
-  const p = state.patient;
   return (
     <div className="a4">
-      {state.soap.plan.extemporalPrescriptions.map((x, i) => (
-        <div key={x.id} className="rx-blank avoid">
-          <h3>Рецепт · экстемпоральная пропись (107-1/у)</h3>
-          <div className="row"><span className="k">Серия / номер</span><span className="mono">45 ЭП № {String(2010 + i).padStart(6, '0')}</span></div>
-          <div className="row"><span className="k">Дата выписки</span><span className="mono">{dateRu(state.startedAt)}</span></div>
-          <div className="row"><span className="k">Пациент</span><span>{p.fullName}, {formatAge(p.birthDate)}</span></div>
-          <div className="row"><span className="k">Врач</span><span>{CLINIC.doctor}</span></div>
-          <div className="rp">
-            <div><strong>Rp.:</strong></div>
-            {x.composition.map((c, j) => (
-              <div key={j} className="mono" style={{ paddingLeft: '10mm' }}>{c.ingredient} {c.amount}</div>
-            ))}
-            <div><strong>{x.form}</strong></div>
-            <div><strong>D.S.</strong> {x.sig} Зона: {x.applicationZone || 'очаги поражения'}.</div>
-          </div>
-          <div className="row"><span className="k">Срок действия</span><span>60 дней</span></div>
-          <div className="row"><span className="k">Подпись и печать врача</span><span /></div>
-        </div>
+      {state.soap.plan.extemporalPrescriptions.map((x) => (
+        <RxBlank key={x.id} state={state} title="Рецепт на изготовление в аптеке">
+          <div><strong>Rp.:</strong></div>
+          {x.composition.map((c, j) => (
+            <div key={j} style={{ paddingLeft: '10mm' }}>{c.ingredient} {c.amount}</div>
+          ))}
+          <div><strong>{x.form}</strong></div>
+          <div><strong>D.S.</strong> {x.sig} Зона: {x.applicationZone || 'очаги поражения'}.</div>
+        </RxBlank>
       ))}
     </div>
   );
@@ -340,23 +359,23 @@ function FormIcon({ step }: { step: DayStep }) {
   return <svg {...common}><path d="M6 21h12" /><path d="M8 21 7 9h10l-1 12" /><path d="M10 9V6h4v3" /><path d="M11 3h2v3h-2z" /></svg>; // тюбик
 }
 
-const SLOT_NAMES = { MORNING: 'УТРО', DAY: 'ДЕНЬ', EVENING: 'ВЕЧЕР' } as const;
+const SLOT_NAMES = { MORNING: 'Утро', DAY: 'День', EVENING: 'Вечер' } as const;
 
 export function SummaryMobile({ state, verifyBase }: DocProps) {
   const d = state.soap.assessment.primaryDiagnosis;
   const P = state.soap.plan;
   const groups = groupByTimeOfDay(state);
   const memos = memoFor(d.icd10Code).slice(0, 2);
-  const labs = P.proceduresAndLabs.filter((x) => x.category === 'PRESCRIBED');
+  const tests = testsToDo(state);
   const followDate = new Date(state.startedAt + P.followUpDays * 86400000);
-  const proj = usedProjections(state).filter((p) => p === 'FRONT' || p === 'BACK');
+  const proj = usedProjections(state);
 
   return (
     <div className="mob">
       <div className="mob__head">
         <div className="mob__clinic"><span>{CLINIC.name}</span><span className="mono">{dateRu(state.startedAt)}</span></div>
         <div className="mob__title">{state.patient.fullName}</div>
-        <div className="mob__who">Врач: {CLINIC.doctor}</div>
+        {state.doctor?.name && <div className="mob__who">Врач: {visitDoctorLine(state)}</div>}
       </div>
 
       <div className="mob__dx avoid">
@@ -384,19 +403,19 @@ export function SummaryMobile({ state, verifyBase }: DocProps) {
       )}
 
       <div className="mob__slot avoid">
-        <div className="mob__slot-name">ДОПОЛНИТЕЛЬНО</div>
-        <div className="mob__step"><span /><div>Контрольный визит через <strong>{P.followUpDays} дн.</strong> — <span className="mono">{dateRu(followDate)}</span></div></div>
-        {labs.length > 0 && <div className="mob__step"><span /><div>Сдать до визита: {labs.map((l) => l.name).join('; ')}</div></div>}
+        <div className="mob__slot-name">Дополнительно</div>
+        <div className="mob__step"><span /><div>Контрольный визит через <strong>{P.followUpDays} дн.</strong>, {dateRu(followDate)}</div></div>
+        {tests.length > 0 && <div className="mob__step"><span /><div>Сдать до визита: {tests.join('; ')}</div></div>}
       </div>
 
       {state.markers.length > 0 && proj.length > 0 && (
         <>
           <h2>Схема очагов</h2>
           <div className="mob__map">
-            {proj.map((p) => <BodySilhouette key={p} projection={p} markers={state.markers.filter((m) => m.projection === p)} />)}
+            {proj.map((p) => <BodySilhouette key={p} className={p === 'HANDS_FEET' ? 'is-wide' : undefined} projection={p} markers={state.markers.filter((m) => m.projection === p)} />)}
           </div>
           <ul className="mob__legend">
-            {state.markers.map((m) => <li key={m.id}><span className="mono">#{m.number}</span> — {m.anatomyLabel}</li>)}
+            {state.markers.map((m) => <li key={m.id}><strong>{m.number}</strong> {m.anatomyLabel}</li>)}
           </ul>
         </>
       )}
@@ -407,13 +426,11 @@ export function SummaryMobile({ state, verifyBase }: DocProps) {
         {memos.map((m) => <p key={m.key}>{m.text}</p>)}
       </div>
 
-      <a className="mob__btn" href="https://clinic.example/booking?doctor=sokolova">Записаться на повторный прием</a>
-      <a className="mob__btn mob__btn--ghost" href="https://clinic.example/lk/documents">Скачать официальную версию A4 с печатью</a>
+      <a className="mob__btn" href={`tel:${CLINIC.phone.replace(/[^+\d]/g, '')}`}>Записаться на повторный приём<br />{CLINIC.phone}</a>
 
       <div className="mob__foot">
-        <span className="mob__badge">Подписано электронной подписью врача</span>
         <div>Проверка подлинности: <a href={verifyUrlFor(verifyBase, verificationHash(state))}>{verificationHash(state).slice(0, 8)}</a></div>
-        <div>Контакт-центр 24/7: <span className="mono">{CLINIC.phone}</span></div>
+        <div>{CLINIC.address}</div>
       </div>
     </div>
   );

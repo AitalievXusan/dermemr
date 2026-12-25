@@ -1,0 +1,113 @@
+/* Телефон (до 640 px): врач открывает очередь, карту или курс на ходу.
+   Одна колонка, крупные кнопки, ничего не вылезает за экран. */
+@media (max-width: 640px) {
+  /* меню разделов: логотип и язык в одну строку, разделы листаются пальцем */
+  .topbar { gap: 0; padding: 0 8px 0 0; }
+  .topbar__brand { margin: 0; padding-left: 14px; }
+  .topbar__brand img { width: 34px; height: 34px; }
+  .topbar .brand__name { font-size: 16px; }
+  .topbar .langsw button { padding: 0 7px; }
+  .topbar__nav { margin: 0 -8px 0 0; padding: 0 4px; scrollbar-width: none; }
+  .topbar__nav a { padding: 0 11px; }
+  .page__body, .dh-main, .inv-page { padding-left: 12px; padding-right: 12px; }
+  .page__body, .dh-main { padding-top: 16px; }
+  .page-title, .dh-title, .q-title { font-size: 24px; }
+  .card, .panel { padding: 16px; }
+
+  /* очередь */
+  .page__body.q-page { padding: 16px 12px 28px; }
+  .q-head { gap: 12px; }
+  .q-search { flex-basis: 100%; order: 3; }
+  .q-head > .v-btn { margin-left: auto; }
+  .q-row { padding: 14px 12px 14px 16px; }
+  .q-new { padding: 16px; }
+  .q-new__foot .v-btn { flex: 1 1 100%; }
+
+  /* шапка приёма: имя целиком, предупреждения отдельной строкой */
+  .v-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px 8px; padding: 0 12px 8px 0; }
+  .v-top__back { grid-area: 1 / 1; padding: 0 6px 0 14px; }
+  .v-top__who { grid-area: 1 / 2 / auto / 4; max-width: none; padding-bottom: 0; }
+  .v-top__name { font-size: 18px; white-space: normal; }
+  .v-top__meta { white-space: normal; }
+  .v-top__clock { grid-area: 1 / 4; }
+  .v-top__alerts { grid-area: 2 / 1 / auto / -1; max-height: none; padding: 0 0 0 14px; }
+  .v-alert__txt { white-space: normal; }
+  .v-top__doc { grid-area: 3 / 1 / auto / 3; padding-left: 14px; }
+  .v-top__doc span { display: none; }
+  .v-top__doc select, .v-top__doc.is-empty select { width: 100%; max-width: none; height: 38px; }
+  .v-top .langsw { grid-area: 3 / 3; }
+  .v-top__hist { grid-area: 3 / 4; }
+
+  /* шаги: номер над названием, все пять видны сразу */
+  .v-steps { padding: 0 4px; }
+  .v-steps__item { flex-direction: column; justify-content: center; gap: 1px; min-height: 52px; padding: 5px 2px 2px; }
+  .v-steps__dot { min-width: 20px; height: 20px; font-size: 14px; }
+  .v-steps__title { font-size: 13px; }
+
+  .v-main { padding: 12px 12px 24px; }
+  .v-card { padding: 16px; }
+  .v-foot { padding: 6px 12px 10px; gap: 6px 10px; }
+  .v-foot__saved { flex: 1 1 100%; font-size: 13px; }
+  .v-foot__saved.is-conflict { flex: 1 1 100%; font-size: 14px; }
+  .v-foot > .v-btn--soft, .v-foot__spacer { display: none; }
+  .v-foot > .v-btn--lg { flex: 1 1 auto; min-width: 0; padding: 0 12px; }
+
+  /* переключатели: длинные слова переносятся, а не вылезают */
+  .v-seg:not(.v-seg--xs) { gap: 0; padding: 2px; }
+  .v-seg:not(.v-seg--xs) button { min-width: 0; padding: 4px 2px; font-size: 13px; white-space: normal; }
+  .v-seg:not(.v-seg--xs) button.is-on { font-weight: 500; }
+  .v-map__head { align-items: stretch; flex-direction: column; }
+  .v-map__zone { flex: none; text-align: left; }
+
+  .v-lab { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 6px 12px; padding: 9px 0; }
+  .v-lab__name { grid-column: 2 / -1; }
+  .v-lab__tag, .v-lab .v-seg--xs { grid-column: 2; justify-self: start; }
+  .v-lab__price { grid-column: 3; }
+
+  .v-rx__line { flex-wrap: wrap; gap: 8px 12px; }
+  .v-rx__main { order: -1; flex: 1 1 100%; }
+  .v-rx__form { min-width: 0; }
+  .v-rx__line .v-btn { margin-left: auto; }
+  .v-proto__row { flex-wrap: wrap; }
+  .v-summary { grid-template-columns: minmax(0, 1fr); }
+  .v-summary dt { padding: 12px 0 0; border: 0; }
+  .v-summary dd { padding: 2px 0 12px; }
+  .v-modal { padding: 0; }
+  .v-modal__panel, .v-drawer__panel { padding: 14px 12px 24px; }
+
+  /* окно документов на весь экран */
+  .overlay { padding: 0; }
+  .modal { width: 100%; max-width: none; height: 100%; max-height: none; }
+  .modal__head { flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; }
+  .modal__engine { display: none; }
+  .modal__head .seg { order: 5; flex: 1 1 100%; }
+  .modal__preview { padding: 12px; }
+  .modal__foot { padding: 10px 12px 14px; }
+  .modal__downloads .btn { flex: 1 1 auto; }
+  .modal__more { flex: 1 1 100%; margin: 0; }
+  .channels__row { margin-left: 0; }
+
+  /* дневной стационар */
+  .dh-head .btn { width: 100%; }
+  .dh-actions { flex-wrap: wrap; }
+  .dh-visits li { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 0; }
+  .dh-table thead { display: none; }
+  .dh-table, .dh-table tbody { display: block; }
+  .dh-table tr { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--border-subtle); }
+  .dh-table td { display: block; padding: 0; border: 0; }
+  .dh-table__go { display: none !important; }
+  .dh-bar { flex-wrap: wrap; gap: 6px 10px; padding: 6px 12px 8px 0; }
+  .dh-bar .v-top__back { min-height: 40px; padding: 0 6px 0 14px; }
+  .dh-bar__title { flex: 1 1 60%; font-size: 18px; }
+  .dh-bar__save { order: 5; margin-left: 14px; flex: 1 1 auto; font-size: 14px; }
+  .dh-bar .dh-seg { order: 6; }
+  .dh-bar .btn--primary { order: 7; flex: 1 1 100%; margin-left: 12px; }
+
+  /* счёт */
+  .inv-bar { margin-left: -12px; margin-right: -12px; padding: 10px 12px; gap: 10px; }
+  .inv-bar strong { display: block; font-size: 18px; }
+  .inv-bar .v-btn { min-width: 0; padding: 6px 14px; white-space: normal; }
+  .cartcard, .portal__docs a { max-width: 100%; }
+  .toasts { left: 12px; right: 12px; bottom: 96px; }
+  .toast { width: auto; }
+}

@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { addService, cartTotals, encounter, flushSave, setServiceQty, toast, ui, useEnc } from '../state';
-import { syncBilling } from '../lib/api';
+import { server, syncBilling } from '../lib/api';
+import { loadDoctors } from '../lib/doctors';
+import { draftFromVisit, resetDraft } from '../lib/invoiceDraft';
+import { navigate } from '../lib/router';
 import { rxDrugs } from '../lib/documents';
 import { searchPrice } from '../data/priceList';
-import { dateRu } from '../lib/format';
+import { dateRu, decimal } from '../lib/format';
 import { money, plural } from '../lib/i18n';
 import { SEVERITIES, stagesFor } from '../components/center/SectionA';
 import { Icon } from '../components/ui/Icon';
@@ -33,7 +36,7 @@ export function SummaryStep({ onDayHospital }: { onDayHospital?: () => void }) {
   const totals = cartTotals(s);
   const today = P.proceduresAndLabs.filter((i) => i.category === 'RENDERED');
   const planned = P.proceduresAndLabs.filter((i) => i.category === 'PRESCRIBED');
-  const calcs = Object.entries(s.soap.assessment.calculators).map(([k, v]) => `${k} ${v?.score}`);
+  const calcs = Object.entries(s.soap.assessment.calculators).map(([k, v]) => `${k} ${decimal(v?.score)}`);
   const nDrugs = P.topicalTherapy.length + P.systemicTherapy.length + P.extemporalPrescriptions.length;
   const hasRx = rxDrugs(s).length > 0 || P.extemporalPrescriptions.length > 0;
   const setDoc = (k: keyof DocsSelection, v: boolean) => encounter.set((d) => { d.docs[k] = v; });
@@ -41,6 +44,13 @@ export function SummaryStep({ onDayHospital }: { onDayHospital?: () => void }) {
   const stage = stagesFor(dx.icd10Code).find((x) => x.value === dx.stage)?.label;
   const results = searchPrice(q, 5);
   const billing = s.billing;
+
+  // назначенные анализы и консультация врача сразу попадают в счёт — отмечать их второй раз не нужно
+  const toInvoice = async () => {
+    await flushSave().catch(() => undefined);
+    resetDraft(draftFromVisit(encounter.get(), await loadDoctors()));
+    navigate('/invoice');
+  };
 
   const finish = async () => {
     setSending(true);
@@ -65,11 +75,13 @@ export function SummaryStep({ onDayHospital }: { onDayHospital?: () => void }) {
         <Card title={tr('Итог приёма')} aside={tr('проверьте перед завершением')}>
           <dl className="v-summary">
             <dt>{tr('Диагноз')}</dt>
-            <dd>{dx.icd10Code ? `${dx.icd10Code} ${dx.icd10Name}${sev ? `, ${tr('{x} тяжести', { x: tr(sev).toLowerCase() })}` : ''}${stage ? `, ${tr('{x} стадия', { x: tr(stage).toLowerCase() })}` : ''}` : <span className="v-danger">{tr('не указан — вернитесь к шагу «Диагноз»')}</span>}</dd>
+            <dd>{dx.icd10Code ? `${dx.icd10Code} ${dx.icd10Name}${sev ? `, ${tr('{x} степень тяжести', { x: tr(sev).toLowerCase() })}` : ''}${stage ? `, ${dx.stage === 'STATIONARY' ? tr('стадия ремиссии') : tr('{x} стадия', { x: tr(stage).toLowerCase() })}` : ''}` : <span className="v-danger">{tr('не указан — вернитесь к шагу «Диагноз»')}</span>}</dd>
             <dt>{tr('Осмотр')}</dt>
             <dd>{s.markers.length} {plural(s.markers.length, 'очаг', 'очага', 'очагов', 'ўчоқ')}{calcs.length ? ` · ${calcs.join(' · ')}` : ''}</dd>
             <dt>{tr('Назначения')}</dt>
             <dd>{nDrugs} {plural(nDrugs, 'препарат', 'препарата', 'препаратов', 'дори')}{planned.length ? ` · ${planned.length} ${plural(planned.length, 'обследование', 'обследования', 'обследований', 'текширув')}` : ''}{P.skincareRoutine.length ? ` · ${tr('уход')}: ${P.skincareRoutine.length}` : ''}</dd>
+            <dt>{tr('Врач')}</dt>
+            <dd>{s.doctor ? `${s.doctor.name}${s.doctor.title ? `, ${s.doctor.title}` : ''}` : <span className="v-danger">{tr('не выбран: укажите в шапке, он печатается в документах')}</span>}</dd>
             <dt>{tr('Повторно')}</dt>
             <dd>{P.followUpDays ? `${dateRu(Date.now() + P.followUpDays * 86400000)} (${tr('через {n} дн.', { n: P.followUpDays })})` : tr('не назначено')}</dd>
           </dl>
@@ -77,7 +89,7 @@ export function SummaryStep({ onDayHospital }: { onDayHospital?: () => void }) {
           <div className="v-stack v-stack--tight">
             <DocRow on={s.docs.summary} title={tr('Заключение врача')} sub="PDF и ссылка для пациента" onChange={(v) => setDoc('summary', v)} />
             {s.docs.summary && <DocRow on={s.docs.attachDermatoscopy} title={tr('Приложить снимки дерматоскопии')} sub="к заключению" onChange={(v) => setDoc('attachDermatoscopy', v)} />}
-            <DocRow on={s.docs.prescriptions && hasRx} disabled={!hasRx} title={tr('Рецепт')} sub={hasRx ? tr('форма 107-1/у и прописи') : tr('нет рецептурных препаратов')} onChange={(v) => setDoc('prescriptions', v)} />
+            <DocRow on={s.docs.prescriptions && hasRx} disabled={!hasRx} title={tr('Рецепт')} sub={hasRx ? tr('бланк с адресом клиники и подписью врача') : tr('нет рецептурных препаратов')} onChange={(v) => setDoc('prescriptions', v)} />
             <DocRow on={s.docs.memo} title={tr('Памятка по уходу')} sub="схема применения по времени суток" onChange={(v) => setDoc('memo', v)} />
             <DocRow on={s.docs.estimate} title={tr('Смета рекомендованных услуг')} sub="обследования по плану" onChange={(v) => setDoc('estimate', v)} />
           </div>
@@ -119,6 +131,9 @@ export function SummaryStep({ onDayHospital }: { onDayHospital?: () => void }) {
           {tr(sending ? tr('Передача…') : billing.status === 'PAID' ? tr('Оплачено · документы') : billing.status === 'SENT_TO_CASHIER' ? tr('На кассе · сформировать документы') : tr('Завершить и передать на кассу'))}
         </button>
         {billing.status === 'UPDATED_AFTER_SEND' && <p className="v-note v-note--warn">{tr('Счёт изменён после передачи — нажмите кнопку, чтобы обновить кассу.')}</p>}
+        {server.online && (
+          <button type="button" className="v-btn v-btn--line v-btn--lg v-btn--block" onClick={() => void toInvoice()}><Icon name="receipt" size={18} /> {tr('Счёт на оплату с анализами')}</button>
+        )}
         {onDayHospital && (
           <>
             <button type="button" className="v-btn v-btn--line v-btn--lg v-btn--block" onClick={onDayHospital}><Icon name="bed" size={18} /> {tr('Оформить курс дневного стационара')}</button>

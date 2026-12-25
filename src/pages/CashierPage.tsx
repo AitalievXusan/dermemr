@@ -3,7 +3,7 @@ import { fetchCarts, payCart, type Cart } from '../lib/api';
 import { joinRoom, leaveRoom, onEvent, startRealtime } from '../lib/ws';
 import { timeHHMM } from '../lib/format';
 import { toast } from '../state';
-import { TopBar } from './QueuePage';
+import { TopBar } from '../components/ui/TopBar';
 import { tr, money } from '../lib/i18n';
 import { serviceName } from '../components/ui/Price';
 
@@ -52,8 +52,10 @@ export function CashierPage() {
   return (
     <div className="page">
       <TopBar title={tr('Касса и ресепшен')} />
-      <div className="page__body">
-        {!carts.length && <p className="muted">{tr('Счетов пока нет. Врач отправляет счет кнопкой «Передать на кассу».')}</p>}
+      <div className="page__body cash-page">
+        <h1 className="page-title">{tr('Касса')}</h1>
+        <p className="page-lead">{tr('Счета приходят сюда сами, когда врач завершает приём и нажимает «Завершить и передать на кассу».')}</p>
+        {!carts.length && <p className="q-empty">{tr('Счетов пока нет.')}</p>}
         <div className="carts">
           {carts.map((c) => {
             const rendered = c.items.filter((i) => i.category === 'RENDERED');

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement } from 'react';
-import { DOC_CSS, DOC_FONTS } from '../../src/components/documents/docStyles';
+import { DOC_CSS, docFontsHref } from '../../src/components/documents/docStyles';
 import {
   EstimateA4, ExtemporalRxA4, MemoA4, PrescriptionsA4, SummaryA4, SummaryMobile,
 } from '../../src/components/documents/Documents';
@@ -13,8 +13,8 @@ export type DocType = GeneratedDoc['docType'];
 export const DOC_TITLES: Record<DocType, string> = {
   SUMMARY_DESKTOP_A4: 'Заключение_A4',
   SUMMARY_MOBILE: 'Заключение_Mobile',
-  PRESCRIPTION_107: 'Рецепты_107-1у',
-  EXTEMPORAL_RX: 'Рецепты_экстемпоральные',
+  PRESCRIPTION_107: 'Рецепты',
+  EXTEMPORAL_RX: 'Рецепты_на_изготовление',
   PATIENT_MEMO: 'Памятка',
   ESTIMATE: 'Смета',
 };
@@ -31,7 +31,8 @@ export function docTypesFor(state: EncounterState): DocType[] {
   return out;
 }
 
-export function renderDocHtml(type: DocType, state: EncounterState, photos: MediaItem[], verifyBase: string): string {
+/** fontBase — откуда браузер берёт шрифты: для PDF это сама программа на этом компьютере (без сети). */
+export function renderDocHtml(type: DocType, state: EncounterState, photos: MediaItem[], verifyBase: string, fontBase = verifyBase): string {
   const props = { state, verifyBase };
   const el: ReactElement = {
     SUMMARY_DESKTOP_A4: <SummaryA4 {...props} photos={photos} />,
@@ -43,5 +44,5 @@ export function renderDocHtml(type: DocType, state: EncounterState, photos: Medi
   }[type];
   const page = type === 'SUMMARY_MOBILE' ? '@page{margin:0}' : '@page{size:A4;margin:0}';
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${DOC_TITLES[type]}</title>` +
-    `<link rel="stylesheet" href="${DOC_FONTS}"><style>${DOC_CSS}${page}</style></head><body>${renderToStaticMarkup(el)}</body></html>`;
+    `<link rel="stylesheet" href="${docFontsHref(fontBase)}"><style>${DOC_CSS}${page}</style></head><body>${renderToStaticMarkup(el)}</body></html>`;
 }

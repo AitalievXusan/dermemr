@@ -15,6 +15,8 @@ export interface EncounterRec {
   id: string;
   patientId: string;
   doctorId: string;
+  /** Врач, выбранный в карте приёма (в старых записях поля нет). */
+  doctor?: import('../../src/types').VisitDoctor | null;
   appointmentType: EncounterState['appointmentType'];
   status: EncounterState['status'];
   startedAt: number | null;

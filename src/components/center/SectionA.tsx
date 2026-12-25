@@ -6,11 +6,12 @@ import { Icon } from '../ui/Icon';
 import { SmartText } from '../ui/SmartText';
 import type { CalcKey, Severity, Stage } from '../../types';
 import { tr } from '../../lib/i18n';
+import { decimal } from '../../lib/format';
 
 export const STAGES: { value: Stage; label: string }[] = [
-  { value: 'PROGRESSIVE', label: 'Прогрессирующая' }, { value: 'STATIONARY', label: 'Стационарная' }, { value: 'REGRESSIVE', label: 'Регрессирующая' },
+  { value: 'PROGRESSIVE', label: 'Прогрессирующая' }, { value: 'STATIONARY', label: 'Ремиссия' }, { value: 'REGRESSIVE', label: 'Регрессирующая' },
 ];
-/** Витилиго (L80): две стадии — прогрессирующая и ремиссия (вместо «стационарной»). */
+/** Витилиго (L80): две стадии — прогрессирующая и ремиссия. «Стационарной» в клинике не пишут: везде «ремиссия». */
 export const VIT_STAGES: { value: Stage; label: string }[] = [
   { value: 'PROGRESSIVE', label: 'Прогрессирующая' }, { value: 'STATIONARY', label: 'Ремиссия' },
 ];
@@ -94,7 +95,7 @@ export function SectionA() {
             <div className="chips">
               {calcs.map(([k, v]) => (
                 <span key={k} className="index-chip">
-                  <span className="mono">{k} {v.score}{v.bsaPercent != null ? ` · BSA ${v.bsaPercent}%` : ''}</span>
+                  <span className="mono">{k} {decimal(v.score)}{v.bsaPercent != null ? ` · BSA ${v.bsaPercent}%` : ''}</span>
                   <span className="muted">{v.label}</span>
                   <button type="button" className="icon-btn icon-btn--xs" aria-label={tr('Удалить {name}', { name: k })} onClick={() => updateSoap((s) => { delete s.assessment.calculators[k]; })}><Icon name="x" size={12} /></button>
                 </span>

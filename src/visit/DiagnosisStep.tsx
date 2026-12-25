@@ -6,6 +6,7 @@ import type { Severity, Stage } from '../types';
 import { Card, Label, Seg, TextField } from './ui';
 import { LabsCard, useProtocol } from './LabsCard';
 import { tr } from '../lib/i18n';
+import { decimal } from '../lib/format';
 
 /** Шаг 3. Диагноз по МКБ-10; рядом обследования и анализы по стандарту МЗ РУз. */
 export function DiagnosisStep({ onCalc }: { onCalc: () => void }) {
@@ -41,7 +42,7 @@ export function DiagnosisStep({ onCalc }: { onCalc: () => void }) {
           <div className="v-pills">
             {calcs.map(([k, v]) => (
               <span key={k} className="v-index">
-                <strong className="mono">{k} {v?.score}</strong> {v?.label}{v?.bsaPercent != null ? ` · BSA ${v.bsaPercent}%` : ''}
+                <strong className="mono">{k} {decimal(v?.score)}</strong> {v?.label}{v?.bsaPercent != null ? ` · BSA ${v.bsaPercent}%` : ''}
                 <button type="button" className="v-icon v-icon--sm" aria-label={tr('Удалить {name}', { name: k })} onClick={() => updateSoap((s) => { delete s.assessment.calculators[k as keyof typeof s.assessment.calculators]; })}><Icon name="x" size={14} /></button>
               </span>
             ))}

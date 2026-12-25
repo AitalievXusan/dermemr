@@ -4,24 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DermEMR — Прием дерматолога</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- шрифты не блокируют первую отрисовку: страница показывается сразу, шрифты подгружаются следом -->
-    <link
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,700&family=Inter:wght@400;600&family=Montserrat:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media='all'"
-    />
+    <link rel="icon" type="image/png" href="/brand/favicon.png" />
+    <!-- шрифты лежат в самой программе: работают без интернета и одинаковы на всех компьютерах -->
+    <link rel="preload" href="/fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/montserrat-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/fonts/fonts.css?v=1" />
     <style>
-      .boot { min-height: 100vh; display: grid; place-items: center; font: 16px/1.4 system-ui, sans-serif; color: #6b6259; background: #f7f4ef; }
-      .boot b { display: block; font: 600 26px Georgia, serif; color: #1f2a24; margin-bottom: 6px; text-align: center; }
-      html[data-theme='dark'] .boot { background: #151816; color: #a9a39b; }
-      html[data-theme='dark'] .boot b { color: #ece7df; }
+      .boot { min-height: 100vh; display: grid; place-items: center; font: 16px/1.5 'Golos Text', 'Segoe UI', sans-serif; color: #b5d2ce; background: #0f3437; }
+      .boot > div { display: grid; justify-items: center; gap: 14px; }
+      .boot img { height: 84px; width: auto; }
+      .boot b { font: 400 26px/1 'Montserrat', 'Segoe UI', sans-serif; letter-spacing: 0.04em; color: #ffffff; }
+      .boot b i { font-style: normal; font-weight: 700; }
     </style>
   </head>
   <body>
-    <div id="root"><div class="boot"><div><b>Dermaclinic</b><span id="boot-msg">Загрузка…</span></div></div></div>
+    <div id="root"><div class="boot"><div><img src="/brand/logo-mark-small.png" alt="" width="79" height="84" /><b><i>DERMA</i>CLINIC</b><span id="boot-msg">Загрузка…</span></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -69,7 +69,7 @@ function DrugRow({ d, g }: { d: GuidelineDrug; g: Guideline }) {
           type="button"
           className="btn btn--ghost btn--xs gl__add"
           onClick={() => (d.g === 'procedure' ? addProcedure(d) : addToPlan(d, g))}
-          title={d.g === 'procedure' ? tr('Добавить в общие рекомендации') : tr('Добавить в назначения (с проверкой CDSS)')}
+          title={d.g === 'procedure' ? tr('Добавить в общие рекомендации') : tr('Добавить в назначения (с проверкой аллергий и взаимодействий)')}
         >
           <Icon name="plus" size={13} /> {d.g === 'procedure' ? tr('В рекомендации') : tr('В назначения')}
         </button>
@@ -193,7 +193,7 @@ export function GuidelinePanel() {
         )}
       </header>
       {outside.length > 0 && (
-        <div className="alert-pill alert-pill--warn gl__warn">
+        <div className="gl__warn">
           <Icon name="alert" size={13} /> {tr('Нет в стандарте по нозологии')}: {outside.join(', ')}
         </div>
       )}

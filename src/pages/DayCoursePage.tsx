@@ -18,8 +18,10 @@ import {
   rowHints, stdOf, vitHistory, yearsRu, type Chip,
 } from '../data/vitBuilder';
 import { Icon } from '../components/ui/Icon';
+import { GrowText } from '../components/ui/GrowText';
 import { FlagRu, FlagUz } from '../components/ui/Flags';
 import { rememberDoctor } from './DayHospitalPage';
+import { useDoctors } from '../lib/doctors';
 import { tr } from '../lib/i18n';
 
 type Editable = Omit<DayCourse, 'id' | 'createdAt' | 'updatedAt'>;
@@ -70,6 +72,7 @@ const afterId = () => `af_${Date.now().toString(36)}_${(afterSeq++).toString(36)
 export let lastCourseSave: Promise<void> = Promise.resolve();
 
 export function DayCoursePage({ id }: { id: string }) {
+  const doctors = useDoctors();
   const [course, setCourse] = useState<DayCourse | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState<'saved' | 'pending' | 'saving'>('saved');
@@ -223,8 +226,8 @@ export function DayCoursePage({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [course?.id, course?.template, history]);
 
-  if (error) return <div className="page-msg">Не удалось открыть курс: {error}. <a href="#/day-hospital">К списку</a></div>;
-  if (!course) return <div className="page-msg mono">Загрузка курса…</div>;
+  if (error) return <div className="page-msg">{tr('Не удалось открыть курс')}: {error}. <a href="#/day-hospital">{tr('К списку')}</a></div>;
+  if (!course) return <div className="page-msg mono">{tr('Загрузка курса…')}</div>;
 
   const lang = course.lang;
   const t = DH_TR[lang];
@@ -402,6 +405,7 @@ export function DayCoursePage({ id }: { id: string }) {
       <input
         className={`input${course.encounterId ? ' input--linked' : ''}`}
         value={course[key]}
+        list={key === 'doctor' ? 'clinic-doctors' : undefined}
         onChange={(e) => update({ [key]: e.target.value } as Partial<Editable>)}
         onBlur={key === 'doctor' ? (e) => rememberDoctor(e.target.value) : key === 'birthYear' ? onBirthBlur : undefined}
       />
@@ -410,8 +414,9 @@ export function DayCoursePage({ id }: { id: string }) {
 
   return (
     <div className="page dh-course" lang={lang === 'uz' ? 'uz-Cyrl' : 'ru'}>
+      <datalist id="clinic-doctors">{doctors.map((d) => <option key={d.id} value={d.name} />)}</datalist>
       <header className="dh-bar">
-        <a className="btn btn--ghost btn--tall" href="#/day-hospital"><Icon name="arrowLeft" /> {t.section}</a>
+        <a className="v-top__back" href="#/day-hospital" title={t.section}><Icon name="arrowLeft" size={20} /> <span>{t.section}</span></a>
         <h1 className="dh-bar__title">{t.title}</h1>
         <span className={`dh-bar__save muted is-${saving}`}>{saving === 'saved' ? <><Icon name="check" size={14} /> {t.saved}</> : t.saving}</span>
         <Seg<DayLang>
@@ -592,7 +597,7 @@ export function DayCoursePage({ id }: { id: string }) {
                     <div className="dh-grid">
                       <span className="dh-grid__n mono">{n}</span>
                       <span className="dh-grid__name">
-                        <input className="input" aria-label={t.colName} value={r[lang]} placeholder={lang === 'uz' && r.ru ? r.ru : t.namePh} onChange={(e) => setName(r, e.target.value)} />
+                        <GrowText label={t.colName} value={r[lang]} placeholder={lang === 'uz' && r.ru ? r.ru : t.namePh} onChange={(v) => setName(r, v)} />
                         {(stdView(r) !== null || r.why) && (
                           <span className="dh-tags">
                             {stdView(r) === true && <span className="dh-std">{t.inStd}</span>}
@@ -642,12 +647,11 @@ export function DayCoursePage({ id }: { id: string }) {
           {after.map((a, i) => (
             <div key={a.id} className="dh-after__row">
               <span className="mono muted">{i + 1}</span>
-              <input
-                className="input"
-                aria-label={t.after}
+              <GrowText
+                label={t.after}
                 value={a[lang]}
                 placeholder={lang === 'uz' && a.ru ? a.ru : t.afterPh}
-                onChange={(e) => setAfter(after.map((x) => (x.id === a.id ? { ...x, ...(lang === 'uz' ? { uz: e.target.value } : { ru: e.target.value }), auto: false } : x)))}
+                onChange={(v) => setAfter(after.map((x) => (x.id === a.id ? { ...x, ...(lang === 'uz' ? { uz: v } : { ru: v }), auto: false } : x)))}
               />
               <button type="button" className="dh-remove" aria-label={t.removeAfter} title={t.removeAfter} onClick={() => setAfter(after.filter((x) => x.id !== a.id))}>×</button>
             </div>

@@ -1,6 +1,6 @@
 // Клиент API (SPEC §3). Если сервер недоступен (например, запущен только `vite`),
 // приложение работает в демо-режиме на локальных данных — с теми же сценариями.
-import type { Invoice, InvoiceInput, InvoiceSettings } from '../data/invoice';
+import type { Invoice, InvoiceDoctor, InvoiceInput, InvoiceSettings } from '../data/invoice';
 import type { Channel, DeliveryStatus, EncounterState, GeneratedDoc, Patient } from '../types';
 import type { CdssAlert } from './cdss';
 import { checkDrug } from './cdss';
@@ -93,12 +93,17 @@ export interface QueueItem {
   status: EncounterState['status'];
   appointmentType: EncounterState['appointmentType'];
   startedAt: number | null;
+  createdAt?: string;
   updatedAt: string;
+  doctor?: string;
   diagnosis: string;
   patient: { id: string; fullName: string; sex: 'F' | 'M'; age: string; cardNumber: string; allergies: string[]; isPregnantOrLactating: boolean; address?: string; phone?: string };
 }
 export const fetchQueue = () => req<QueueItem[]>('GET', '/api/v1/encounters');
-export interface PatientBrief { id: string; fullName: string; cardNumber: string; age: string; birthDate?: string; sex?: 'F' | 'M'; phone?: string; address?: string }
+export interface PatientBrief {
+  id: string; fullName: string; cardNumber: string; age: string; birthDate?: string; sex?: 'F' | 'M'; phone?: string; address?: string;
+  lastVisit?: { encounterId: string; status: EncounterState['status']; date: string; diagnosis: string } | null;
+}
 export const fetchPatients = () => req<PatientBrief[]>('GET', '/api/v1/patients');
 
 // ---------- счета на оплату ----------
@@ -115,6 +120,9 @@ export const deleteInvoice = async (id: string) => {
 export const saveInvoiceSettings = (s: InvoiceSettings) => req<InvoiceSettings>('PUT', '/api/v1/invoice-settings', s);
 
 export const createPatient = (p: Partial<Patient>) => req<{ patientId: string; encounterId: string }>('POST', '/api/v1/patients', p);
+/** Повторный приём пациента из базы. Если он уже в очереди — вернётся его открытый визит. */
+export const newVisitFor = (patientId: string) => req<{ encounterId: string }>('POST', `/api/v1/patients/${encodeURIComponent(patientId)}/new-visit`);
+export const fetchDoctors = () => req<InvoiceDoctor[]>('GET', '/api/v1/doctors');
 export const newVisit = (encounterId: string) => req<{ encounterId: string }>('POST', `/api/v1/encounters/${encounterId}/new-visit`);
 /** Удалить визит из очереди (и карту пациента, если других визитов нет). */
 export const deleteEncounter = (encounterId: string) => req<{ ok: boolean; patientDeleted: boolean }>('DELETE', `/api/v1/encounters/${encodeURIComponent(encounterId)}`);

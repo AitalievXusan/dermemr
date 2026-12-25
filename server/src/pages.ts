@@ -1,29 +1,29 @@
 // Серверные страницы: мобильная загрузка фото по QR (SPEC §3.2) и проверка подлинности документа.
 
 const BASE_CSS = `
-*{box-sizing:border-box}body{margin:0;background:#F7F4EF;color:#19382C;font:400 15px/1.45 -apple-system,'Segoe UI',Inter,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#E6ECEB;color:#1D2B2D;font:400 16px/1.45 'Golos Text','Segoe UI',-apple-system,sans-serif}
 .wrap{max-width:480px;margin:0 auto;padding:20px 16px 40px}
-h1{font:500 22px/1.25 Georgia,'Newsreader',serif;margin:0 0 4px}
-.muted{color:#7B8C84;font-size:13px}
-.card{background:#FCFBF8;border:1px solid #DFD8CE;border-radius:8px;padding:14px;margin-top:14px}
-label{display:block;font-size:13px;color:#4A6358;margin-bottom:6px}
-select,button{width:100%;height:44px;border-radius:6px;font:inherit}
-select{border:1px solid #DFD8CE;background:#fff;padding:0 10px}
-button{border:0;background:#C9827B;color:#FCFBF8;font-weight:600;margin-top:12px}
-button.ghost{background:transparent;border:1.5px solid #19382C;color:#19382C}
+h1{font:600 22px/1.25 Montserrat,'Segoe UI',sans-serif;margin:0 0 4px}
+.muted{color:#57666A;font-size:14px}
+.card{background:#fff;border:1px solid #D3DDDB;padding:16px;margin-top:14px}
+label{display:block;font-size:14px;color:#57666A;margin-bottom:6px}
+select,button{width:100%;height:48px;border-radius:0;font:inherit}
+select{border:1px solid #9FB1AF;background:#fff;padding:0 10px}
+button{border:0;background:#0F3437;color:#fff;font-weight:600;margin-top:12px}
+button.ghost{background:transparent;border:1.5px solid #0F3437;color:#0F3437}
 button:disabled{opacity:.5}
-.preview{margin-top:12px;border:4px solid #E2E2E2;outline:1px solid #D4D4D4;border-radius:8px;background:#242524;min-height:120px;display:grid;place-items:center;overflow:hidden}
+.preview{margin-top:12px;border:4px solid #E2E2E2;outline:1px solid #D4D4D4;background:#242524;min-height:120px;display:grid;place-items:center;overflow:hidden}
 .preview img{max-width:100%;display:block}
-.ok{color:#1E4637;background:#E1ECE6;border-radius:6px;padding:10px;margin-top:12px}
-.err{color:#A63232;background:#F7E1E0;border-radius:6px;padding:10px;margin-top:12px}
-.seg{display:flex;gap:6px;margin-top:4px}.seg button{margin:0;height:38px;background:#EFEAE1;color:#4A6358;font-weight:500}
-.seg button.on{background:#FCFBF8;border:1.5px solid #19382C;color:#19382C}
-.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.ok{color:#1F6B3A;background:#E1F1E6;padding:12px;margin-top:12px}
+.err{color:#A3231B;background:#FBE6E3;padding:12px;margin-top:12px}
+.seg{display:flex;gap:2px;margin-top:4px}.seg button{margin:0;height:42px;background:#EEF3F2;color:#3F4E51;font-weight:500}
+.seg button.on{background:#0F3437;color:#fff}
+.mono{font-variant-numeric:tabular-nums}
 `;
 
 export function mobileUploadPage(token: string): string {
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DermEMR — загрузка снимка</title><style>${BASE_CSS}</style></head><body><div class="wrap">
+<title>DermEMR — загрузка снимка</title><link rel="stylesheet" href="/fonts/fonts.css?v=1"><style>${BASE_CSS}</style></head><body><div class="wrap">
 <h1>Снимок для карты приема</h1><div class="muted" id="who">Подключение…</div>
 <div class="card">
   <label>Очаг на карте тела</label><select id="marker"></select>
@@ -41,7 +41,7 @@ export function mobileUploadPage(token: string): string {
 const t=${JSON.stringify(token)};let kind='MACRO_PHOTO',blob=null;
 const $=(id)=>document.getElementById(id);
 fetch('/api/v1/m/session?t='+encodeURIComponent(t)).then(r=>r.ok?r.json():Promise.reject(r)).then(s=>{
-  $('who').textContent='Пациент: '+s.patient+' · врач: '+s.doctor;
+  $('who').textContent='Пациент: '+s.patient+(s.doctor?', врач: '+s.doctor:'');
   const sel=$('marker');sel.innerHTML='<option value="">Без привязки к очагу</option>'+s.markers.map(m=>'<option value="'+m.id+'">#'+m.number+' '+m.label+'</option>').join('');
 }).catch(()=>{$('who').textContent='Ссылка недействительна или истекла. Обновите QR-код на компьютере врача.';$('shoot').disabled=true;});
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.seg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');kind=b.dataset.kind;});
@@ -69,6 +69,6 @@ export function verifyPage(found: { patient: string; date: string; doctor: strin
        <label style="margin-top:10px">Код проверки</label><span class="mono">${found.hash}</span></div>`
     : `<div class="err">Документ с таким кодом не найден. Возможно, он изменен или выпущен не этой клиникой.</div>`;
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Проверка подлинности документа</title><style>${BASE_CSS}</style></head><body><div class="wrap">
+<title>Проверка подлинности документа</title><link rel="stylesheet" href="/fonts/fonts.css?v=1"><style>${BASE_CSS}</style></head><body><div class="wrap">
 <h1>Проверка подлинности</h1><div class="muted">Dermaclinic — центр дерматологии и эстетики</div>${body}</div></body></html>`;
 }

@@ -1,12 +1,45 @@
-import { updateSoap, useEnc } from '../state';
+import { useState } from 'react';
+import { setPatientFacts, updateSoap, useEnc } from '../state';
 import { dateRu } from '../lib/format';
 import { COMPLAINTS } from '../components/center/SectionS';
 import { Dictation } from '../components/center/Dictation';
 import { Icon } from '../components/ui/Icon';
 import { Card, Label, Pill, TextField } from './ui';
+import type { Patient } from '../types';
 import { tr } from '../lib/i18n';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+const splitList = (s: string) => s.split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+
+/** Врач уточняет прямо на приёме: аллергии сразу учитываются в проверке назначений, вес — в дозах. */
+function PatientFacts() {
+  const p = useEnc((s) => s.patient);
+  const [text, setText] = useState<string | null>(null); // пока поле в фокусе — как печатает врач
+  return (
+    <div className="v-vitals">
+      <label className="v-field"><Label>{tr('Аллергия на лекарства')}</Label>
+        <input
+          className="v-input" value={text ?? p.allergies.join(', ')} placeholder={tr('не отмечена')} maxLength={300}
+          onFocus={() => setText(p.allergies.join(', '))} onBlur={() => setText(null)}
+          onChange={(e) => { setText(e.target.value); setPatientFacts({ allergies: splitList(e.target.value) }); }}
+        />
+      </label>
+      <label className="v-field"><Label>{tr('Фототип')}</Label>
+        <select className="v-select" value={p.fitzpatrick} onChange={(e) => setPatientFacts({ fitzpatrick: e.target.value as Patient['fitzpatrick'] })}>
+          <option value="">—</option>
+          {['I', 'II', 'III', 'IV', 'V', 'VI'].map((x) => <option key={x}>{x}</option>)}
+        </select>
+      </label>
+      <label className="v-field"><Label>{tr('Вес, кг')}</Label>
+        <input className="v-input" type="number" min={1} max={300} step="0.1" value={p.weightKg || ''} placeholder="—" onChange={(e) => setPatientFacts({ weightKg: Number(e.target.value) || 0 })} />
+      </label>
+      {p.sex === 'F' && (
+        <label className="v-check"><input type="checkbox" checked={p.isPregnantOrLactating} onChange={(e) => setPatientFacts({ isPregnantOrLactating: e.target.checked })} /> {tr('Беременность / лактация')}</label>
+      )}
+    </div>
+  );
+}
 
 /** Шаг 1. Жалобы и анамнез. Справа — коротко о пациенте: прошлый приём, текущее лечение, аллергии. */
 export function ComplaintsStep() {
@@ -67,12 +100,10 @@ export function ComplaintsStep() {
           <dd>{prev ? `${dateRu(prev.date)} · ${prev.diagnosis}` : tr('Первичный приём — прошлых визитов нет')}</dd>
           {prev?.previousTherapySummary && (<><dt>{tr('Лечение')}</dt><dd>{prev.previousTherapySummary}</dd></>)}
           {lastIndex && (<><dt>{tr('Последний индекс')}</dt><dd>{lastIndex.note?.split(' · ')[0]} · {dateRu(lastIndex.date)}</dd></>)}
-          <dt>{tr('Фототип · вес')}</dt>
-          <dd>{p.fitzpatrick} · {p.weightKg} {tr('кг')}</dd>
         </dl>
-        {p.allergies.length > 0 && (
-          <div className="v-note v-note--danger"><Icon name="alert" size={16} /> {tr('Аллергия на {list}. Учитывается при всех назначениях.', { list: p.allergies.join(', ').toLowerCase() })}</div>
-        )}
+        <hr className="v-hr" />
+        <PatientFacts key={p.id} />
+        {p.allergies.length > 0 && <div className="v-note v-note--danger"><Icon name="alert" size={16} /> {tr('Аллергия учитывается при всех назначениях.')}</div>}
         {p.isPregnantOrLactating && <div className="v-note v-note--danger"><Icon name="alert" size={16} /> {tr('Беременность / лактация: тератогенные препараты блокируются.')}</div>}
       </Card>
     </div>

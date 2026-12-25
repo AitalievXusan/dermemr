@@ -4,11 +4,13 @@ import { findPrice, type PriceEntry } from './data/priceList';
 import type { NosologyTemplate } from './data/templates';
 import type { CdssAlert } from './lib/cdss';
 import { idbGet, idbPut } from './lib/idb';
+import { rememberDoctor } from './lib/doctors';
+import { tr } from './lib/i18n';
 import { cdssCheck, fetchEncounter, fetchPatientMedia, patchDraft, server, updatePatient } from './lib/api';
 import { joinRoom, leaveRoom, onEvent, startRealtime } from './lib/ws';
 import { media, seedDemoMedia } from './components/left/media';
 import type {
-  BillingCategory, CalcKey, CalcResult, Channel, DeliveryStatus, EncounterState, Marker, ProcedureItem, Projection, Severity, Soap, Theme,
+  BillingCategory, CalcKey, CalcResult, Channel, DeliveryStatus, EncounterState, Marker, Patient, ProcedureItem, Projection, Severity, Soap, Theme, VisitDoctor,
 } from './types';
 
 // ---------------- Сторы ----------------
@@ -257,25 +259,25 @@ export function cartTotals(s: EncounterState) {
 
 // ---------------- Автосохранение (debounce 2000 мс, SPEC §3.1) ----------------
 const DRAFT_KEY = () => `draft:${encounter.get().encounterId}`;
-type Persisted = Pick<EncounterState, 'soap' | 'markers' | 'billing' | 'docs' | 'draftVersion' | 'status'>;
+type Persisted = Pick<EncounterState, 'soap' | 'markers' | 'billing' | 'docs' | 'draftVersion' | 'status' | 'doctor'>;
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let lastRefs: unknown[] = [];
 let lastSig = '';
 let autosaveStarted = false;
-const sig = (s: EncounterState) => JSON.stringify([s.soap, s.markers, s.billing, s.docs]);
+const sig = (s: EncounterState) => JSON.stringify([s.soap, s.markers, s.billing, s.docs, s.doctor ?? null]);
 
 /** После загрузки визита с сервера: текущее состояние считается сохраненным. */
 export function resetAutosaveBaseline() {
   clearTimeout(timer);
   pending = false;
   const s = encounter.get();
-  lastRefs = [s.soap, s.markers, s.billing, s.docs];
+  lastRefs = [s.soap, s.markers, s.billing, s.docs, s.doctor];
   lastSig = sig(s);
 }
 
 const pick = (s: EncounterState): Persisted => ({
-  soap: s.soap, markers: s.markers, billing: s.billing, docs: s.docs, draftVersion: s.draftVersion, status: s.status,
+  soap: s.soap, markers: s.markers, billing: s.billing, docs: s.docs, draftVersion: s.draftVersion, status: s.status, doctor: s.doctor ?? null,
 });
 
 let inflight: Promise<void> | null = null;
@@ -284,6 +286,7 @@ let pending = false;
 
 /** Сохранить сразу, если есть неотправленные правки (уход со страницы визита, переход к другому пациенту). */
 export async function flushPending() {
+  await flushFacts();
   if (pending || inflight) await flushSave();
 }
 
@@ -334,7 +337,7 @@ export function startAutosave() {
   lastSig = sig(encounter.get());
   encounter.subscribe(() => {
     const s = encounter.get();
-    const refs = [s.soap, s.markers, s.billing, s.docs];
+    const refs = [s.soap, s.markers, s.billing, s.docs, s.doctor];
     if (refs.every((r, i) => r === lastRefs[i])) return;
     lastRefs = refs;
     // structuredClone в set() меняет ссылки всех веток — сравниваем содержимое
@@ -367,6 +370,7 @@ export async function restoreDraft(newerThan = 0) {
     s.markers = saved.markers;
     s.billing = saved.billing;
     s.docs = saved.docs;
+    if (saved.doctor !== undefined) s.doctor = saved.doctor;
     s.status = saved.status;
   });
   return true;
@@ -418,11 +422,37 @@ export async function openEncounter(id: string) {
   }
 }
 
-let weightTimer: ReturnType<typeof setTimeout> | undefined;
-export function setPatientWeight(kg: number) {
-  encounter.set((s) => { s.patient.weightKg = kg; });
-  clearTimeout(weightTimer);
-  weightTimer = setTimeout(() => void updatePatient(encounter.get().patient.id, { weightKg: kg }), 800);
+/** Врач, который ведёт приём. Выбор запоминается на этом компьютере для следующих приёмов. */
+export function setVisitDoctor(doctor: VisitDoctor | null) {
+  encounter.set((s) => { s.doctor = doctor; });
+  rememberDoctor(doctor?.id ?? '');
+}
+
+type PatientFacts = Partial<Pick<Patient, 'weightKg' | 'fitzpatrick' | 'allergies' | 'isPregnantOrLactating'>>;
+let factsTimer: ReturnType<typeof setTimeout> | undefined;
+let factsWaiting: { id: string; patch: PatientFacts } | null = null;
+
+/** Отправить уточнённые данные пациента сразу (уход со страницы, другой пациент). */
+export async function flushFacts() {
+  clearTimeout(factsTimer);
+  const w = factsWaiting;
+  factsWaiting = null;
+  if (!w) return;
+  try {
+    await updatePatient(w.id, w.patch);
+  } catch (e) {
+    toast(`${tr('Не удалось сохранить данные пациента')}: ${(e as Error).message}`, 'danger');
+  }
+}
+
+/** Аллергии, вес, фототип, беременность врач уточняет на приёме: от них зависят проверка назначений и дозы. */
+export function setPatientFacts(patch: PatientFacts) {
+  const id = encounter.get().patient.id;
+  if (factsWaiting && factsWaiting.id !== id) void flushFacts();
+  encounter.set((s) => { Object.assign(s.patient, patch); });
+  factsWaiting = { id, patch: { ...factsWaiting?.patch, ...patch } };
+  clearTimeout(factsTimer);
+  factsTimer = setTimeout(() => void flushFacts(), 800);
 }
 
 export async function markConsentSigned() {
@@ -441,7 +471,7 @@ export function initRealtime() {
     if (p.marker_id) media.set((m) => { m.selectedMarker = p.marker_id; });
     if (p.source === 'MOBILE_QR') {
       ui.set((u) => { u.qr = null; });
-      toast('Снимок со смартфона добавлен в карту', 'success');
+      toast(tr('Снимок со смартфона добавлен в карту'), 'success');
     }
   });
   onEvent('DELIVERY_STATUS', (p: { channel: Channel; status: DeliveryStatus; error?: string | null }) => {
@@ -453,6 +483,6 @@ export function initRealtime() {
   });
   onEvent('BILLING_PAID', () => {
     encounter.set((s) => { s.billing.status = 'PAID'; });
-    toast('Счет оплачен на кассе', 'success');
+    toast(tr('Счёт оплачен на кассе'), 'success');
   });
 }

@@ -7,6 +7,7 @@ import { getLang } from './lib/i18n';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/visit.css';
+import './styles/phone.css';
 
 document.documentElement.dataset.theme = ui.get().theme;
 document.documentElement.lang = getLang() === 'uz' ? 'uz-Cyrl' : 'ru';

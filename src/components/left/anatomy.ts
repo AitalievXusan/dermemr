@@ -1,5 +1,5 @@
 import type { Projection } from '../../types';
-import { HANDS_FEET } from './figure';
+import { FACE_ZONES, HANDS_FEET } from './figure';
 
 // Векторные анатомические зоны Body Map. Координаты в системе viewBox каждой проекции.
 export type Shape =
@@ -21,7 +21,7 @@ export interface ProjectionDef {
   zones: Zone[];
   caption?: [string, string]; // подписи сторон
   /** Антропоморфная подложка (силуэт, детали); зоны поверх неё прозрачные. */
-  figure?: 'FRONT' | 'BACK' | 'HANDS_FEET';
+  figure?: 'FRONT' | 'BACK' | 'FACE' | 'HANDS_FEET';
 }
 
 const W = 200;
@@ -60,24 +60,19 @@ function bodyProjection(side: 'FRONT' | 'BACK'): ProjectionDef {
   return {
     viewBox: [200, 430],
     zones: zones.map((z) => ({ ...z, code: `${side}_${z.code}` })),
-    caption: front ? ['Пр', 'Лев'] : ['Лев', 'Пр'],
+    caption: front ? ['Правая', 'Левая'] : ['Левая', 'Правая'],
     figure: side,
   };
 }
 
 const face: ProjectionDef = {
   viewBox: [200, 240],
-  caption: ['Пр', 'Лев'],
-  zones: [
-    { code: 'HEAD_SCALP', label: 'Волосистая часть головы', shape: { t: 'path', d: 'M42 92 Q44 22 100 18 Q156 22 158 92 Q130 70 100 70 Q70 70 42 92 Z' } },
-    { code: 'HEAD_FOREHEAD', label: 'Лоб', shape: { t: 'path', d: 'M44 96 Q70 74 100 74 Q130 74 156 96 L154 112 L46 112 Z' } },
-    { code: 'HEAD_R_CHEEK', label: 'Правая щека', shape: { t: 'path', d: 'M46 114 L86 114 L86 168 Q60 162 52 150 Q44 134 46 114 Z' } },
-    { code: 'HEAD_L_CHEEK', label: 'Левая щека', shape: { t: 'path', d: 'M154 114 L114 114 L114 168 Q140 162 148 150 Q156 134 154 114 Z' } },
-    { code: 'HEAD_NOSE', label: 'Нос', shape: { t: 'path', d: 'M88 114 L112 114 L114 152 L86 152 Z' } },
-    { code: 'HEAD_PERIORAL', label: 'Периоральная область', shape: { t: 'path', d: 'M86 154 L114 154 L116 176 L84 176 Z' } },
-    { code: 'HEAD_CHIN', label: 'Подбородок', shape: { t: 'path', d: 'M60 166 Q72 172 84 178 L116 178 Q128 172 140 166 Q128 196 100 200 Q72 196 60 166 Z' } },
-    { code: 'HEAD_NECK', label: 'Шея', shape: { t: 'rect', x: 76, y: 202, w: 48, h: 32, r: 4 } },
-  ],
+  caption: ['Правая', 'Левая'],
+  figure: 'FACE',
+  zones: FACE_ZONES.flatMap((z) => [
+    { code: z.code, label: z.label, shape: { t: 'path', d: z.d } },
+    ...(z.mirror ? [{ ...z.mirror, shape: { t: 'path' as const, d: z.d }, transform: 'translate(200 0) scale(-1 1)' }] : []),
+  ]),
 };
 
 function handsFeetDef(): ProjectionDef {

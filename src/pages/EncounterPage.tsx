@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushPending, flushSave, openEncounter, ui, useEnc, useUi } from '../state';
 import { server } from '../lib/api';
-import { StickyHeader } from '../components/header/StickyHeader';
 import { BodyMap } from '../components/left/BodyMap';
 import { BeforeAfter } from '../components/left/BeforeAfter';
 import { Calculators } from '../components/left/Calculators';
@@ -12,7 +11,7 @@ import { OutputDocs } from '../components/right/OutputDocs';
 import { DocumentsModal } from '../components/documents/DocumentsModal';
 import { CdssModal, QrModal } from '../components/ui/Overlays';
 import { Icon } from '../components/ui/Icon';
-import { CalcModal, HistoryDrawer, STEP_TITLES, VisitFooter, VisitStepper, VisitTopbar, useAutoStart } from '../visit/Shell';
+import { CalcModal, HistoryDrawer, SheetBar, STEP_TITLES, VisitFooter, VisitStepper, VisitTopbar, useAutoStart } from '../visit/Shell';
 import { ComplaintsStep } from '../visit/ComplaintsStep';
 import { ExamStep } from '../visit/ExamStep';
 import { DiagnosisStep } from '../visit/DiagnosisStep';
@@ -77,6 +76,8 @@ export function EncounterPage({ id, onDayHospital }: { id: string; onDayHospital
     } catch { /* ignore */ }
     document.querySelector('.v-main')?.scrollTo({ top: 0 });
   };
+  const goStepRef = useRef(goStep);
+  goStepRef.current = goStep;
   const switchLayout = () => {
     const next = layout === 'steps' ? 'sheet' : 'steps';
     setLayout(next);
@@ -96,6 +97,12 @@ export function EncounterPage({ id, onDayHospital }: { id: string; onDayHospital
       if (mod && e.key === 'Enter') {
         e.preventDefault();
         ui.set((u) => { u.docsModalOpen = true; });
+      }
+      // Alt + 1…5 — шаги приёма
+      const n = e.altKey && !mod && !e.shiftKey ? /^(?:Digit|Numpad)([1-5])$/.exec(e.code) : null;
+      if (n) {
+        e.preventDefault();
+        goStepRef.current(Number(n[1]) - 1);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -129,13 +136,8 @@ export function EncounterPage({ id, onDayHospital }: { id: string; onDayHospital
         </>
       ) : (
         <>
-          <StickyHeader />
-          <div className="visitbar">
-            <span className="visitbar__title">{tr('Протокол приёма одним листом')}</span>
-            <button type="button" className="btn btn--ghost btn--sm visitbar__toggle" onClick={switchLayout} title={tr('Приём по страницам')}>
-              <Icon name="steps" /> {tr('По страницам')}
-            </button>
-          </div>
+          <VisitTopbar />
+          <SheetBar onLayout={switchLayout} />
           <main className={`workspace${lightbox ? ' is-lightbox' : ''}`}>
             <aside className="col col--left" aria-label={tr('Визуализация и калькуляторы')}>
               <BodyMap />
