@@ -19,9 +19,12 @@ export interface InvoicePatient { id?: string; fio: string; birthDate: string; s
 
 export interface InvoiceClinic { address: string; addressUz: string; phone: string; instagram: string; site: string }
 
-export interface InvoiceDoctor { id: string; name: string; price: number }
+export interface InvoiceDoctor { id: string; name: string; /** Специальность или учёная степень — печатается после имени. */ title: string; titleUz: string; price: number }
 
-export interface InvoiceSettings { clinic: InvoiceClinic; doctors: InvoiceDoctor[] }
+/** v — версия списка врачей: по ней дополняются настройки, сохранённые до появления специальностей. */
+export interface InvoiceSettings { v?: number; clinic: InvoiceClinic; doctors: InvoiceDoctor[] }
+
+export const INVOICE_SETTINGS_VERSION = 2;
 
 export interface InvoiceInput { date: string; patient: InvoicePatient; items: InvoiceItem[] }
 
@@ -36,6 +39,7 @@ export interface Invoice extends InvoiceInput {
 }
 
 export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
+  v: INVOICE_SETTINGS_VERSION,
   clinic: {
     address: 'г. Ташкент, ул. Буюк Ипак Йули, 185',
     addressUz: 'Тошкент ш., Буюк Ипак Йўли кўчаси, 185',
@@ -44,14 +48,27 @@ export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
     site: 'www.dermaclinic.uz',
   },
   doctors: [
-    { id: 'toirov', name: 'Тоиров Бобур Акбарович (к.м.н.)', price: 300000 },
-    { id: 'musaev', name: 'Мусаев Орзумурод', price: 200000 },
-    { id: 'mirzaakhmedov', name: 'Мирзаахмедов Эльёр', price: 200000 },
-    { id: 'aitaliev', name: 'Аиталиев Хусан', price: 200000 },
-    { id: 'turaev', name: 'Тураев Диёрбек', price: 200000 },
-    { id: 'kabilov', name: 'Кабилов Жалолиддин', price: 300000 },
+    { id: 'toirov', name: 'Тоиров Бобур Акбарович', title: 'доктор медицинских наук', titleUz: 'тиббиёт фанлари доктори', price: 300000 },
+    { id: 'musaev', name: 'Мусаев Орзумурод', title: 'дерматолог', titleUz: 'дерматолог', price: 200000 },
+    { id: 'mirzaakhmedov', name: 'Мирзаахмедов Эльёр', title: 'дерматолог', titleUz: 'дерматолог', price: 200000 },
+    { id: 'aitaliev', name: 'Аиталиев Хусан', title: 'дерматолог', titleUz: 'дерматолог', price: 200000 },
+    { id: 'turaev', name: 'Тураев Диёрбек', title: 'дерматолог', titleUz: 'дерматолог', price: 200000 },
+    { id: 'kabilov', name: 'Кабилов Жалолиддин', title: 'трихолог-дерматолог', titleUz: 'трихолог-дерматолог', price: 300000 },
+    { id: 'samadova', name: 'Самадова Ясмина', title: 'косметолог, эстетист', titleUz: 'косметолог, эстетист', price: 200000 },
   ],
 };
+
+/** Настройки, сохранённые в первой версии раздела: добавляет специальности и нового врача, цены клиники не трогает. */
+export function upgradeSettings(s: InvoiceSettings): InvoiceSettings {
+  if ((s.v ?? 1) >= INVOICE_SETTINGS_VERSION) return s;
+  const defaults = DEFAULT_INVOICE_SETTINGS.doctors;
+  const doctors = s.doctors.map((d) => {
+    const def = defaults.find((x) => x.id === d.id);
+    return { ...d, name: d.name.replace(/\s*\(к\.?\s*м\.?\s*н\.?\)/i, ''), title: d.title || def?.title || '', titleUz: d.titleUz || def?.titleUz || '' };
+  });
+  const added = defaults.filter((x) => x.id === 'samadova' && !doctors.some((d) => d.id === x.id || d.name.startsWith('Самадова')));
+  return { ...s, v: INVOICE_SETTINGS_VERSION, doctors: [...doctors, ...added] };
+}
 
 export interface LabGroup { title: string; titleUz: string; codes: string[] }
 
@@ -92,8 +109,9 @@ const itemId = () => `it${Date.now().toString(36)}${(seq += 1).toString(36)}`;
 export function itemFromPrice(p: PriceEntry): InvoiceItem {
   return { id: itemId(), kind: isLab(p) ? 'lab' : 'svc', code: p.code, ...invName(p), qty: 1, price: invPrice(p) };
 }
+const withTitle = (name: string, title: string) => (title ? `${name}, ${title}` : name);
 export const itemFromDoctor = (d: InvoiceDoctor): InvoiceItem => ({
-  id: `doc:${d.id}`, kind: 'doc', name: `Консультация: ${d.name}`, nameUz: `Консультация: ${d.name}`, qty: 1, price: d.price,
+  id: `doc:${d.id}`, kind: 'doc', name: `Консультация: ${withTitle(d.name, d.title)}`, nameUz: `Консультация: ${withTitle(d.name, d.titleUz || d.title)}`, qty: 1, price: d.price,
 });
 export const itemCustom = (name: string): InvoiceItem => ({ id: itemId(), kind: 'svc', name, nameUz: name, qty: 1, price: 0 });
 
@@ -142,9 +160,9 @@ export function cleanSettings(v: unknown): InvoiceSettings {
     let id = str(d.id, 40).replace(/[^\w-]/g, '') || `d${i + 1}`;
     while (seen.has(id)) id = `${id}x`;
     seen.add(id);
-    return { id, name: str(d.name, 120), price: sum(d.price) };
+    return { id, name: str(d.name, 120), title: str(d.title, 80), titleUz: str(d.titleUz, 80), price: sum(d.price) };
   }).filter((d) => d.name);
-  return { clinic: cleanClinic(o.clinic), doctors };
+  return { v: INVOICE_SETTINGS_VERSION, clinic: cleanClinic(o.clinic), doctors };
 }
 
 /** Приводит счёт от клиента к допустимому виду. Возвращает текст ошибки, если счёт выписать нельзя. */

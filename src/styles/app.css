@@ -986,6 +986,7 @@ a.btn { text-decoration: none; color: inherit; }
 .inv-row__box { flex: none; width: 19px; height: 19px; display: grid; place-items: center; border: 1.5px solid var(--text-muted); border-radius: 5px; background: var(--bg-surface-primary); color: var(--bg-surface-primary); }
 .is-on > .inv-row__box { background: var(--accent-authority); border-color: var(--accent-authority); }
 .inv-doc__name, .inv-row__name { flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.inv-doc__name small { display: block; margin-top: 1px; font-size: 13px; font-weight: 400; color: var(--text-secondary); }
 .inv-row__price { flex: none; font-size: 13.5px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
 .is-on > .inv-row__price { color: var(--text-primary); }
 
@@ -1032,7 +1033,10 @@ a.btn { text-decoration: none; color: inherit; }
 .inv-set__col { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .inv-set__col > .v-btn { align-self: flex-start; }
 .inv-page .inv-set__doc .inv-money { height: 40px; }
-.inv-set__doc { display: grid; grid-template-columns: minmax(0, 1fr) 150px 40px; gap: 8px; }
+.inv-set__doc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 150px 40px; gap: 6px 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle); }
+.inv-set__doc > :first-child { grid-column: 1 / 3; }
+.inv-set__doc .inv-x { grid-column: 4; grid-row: 1; }
+.inv-set__doc .inv-set__title { grid-row: 2; }
 .inv-x { padding: 0; min-height: 40px; }
 .inv-set__foot { display: flex; gap: 10px; }
 

@@ -155,10 +155,12 @@ function SettingsPanel({ value, onSaved, onClose }: { value: InvoiceSettings; on
             <div key={d.id} className="inv-set__doc">
               <input className="input" aria-label={t('ФИО врача')} placeholder={t('ФИО врача')} value={d.name} onChange={(e) => doctor(i, { name: e.target.value })} />
               <MoneyInput value={d.price} label={`${t('Цена')}: ${d.name}`} onChange={(price) => doctor(i, { price })} />
+              <input className="input inv-set__title" aria-label={t('Специальность (рус.)')} placeholder={t('Специальность (рус.)')} value={d.title} onChange={(e) => doctor(i, { title: e.target.value })} />
+              <input className="input inv-set__title" aria-label={t('Специальность (узб.)')} placeholder={t('Специальность (узб.)')} value={d.titleUz} onChange={(e) => doctor(i, { titleUz: e.target.value })} />
               <button type="button" className="v-btn v-btn--soft v-btn--sm inv-x" title={t('Убрать из списка')} aria-label={`${t('Убрать из списка')}: ${d.name}`} onClick={() => setS({ ...s, doctors: s.doctors.filter((_, j) => j !== i) })}><Icon name="x" size={16} /></button>
             </div>
           ))}
-          <button type="button" className="v-btn v-btn--soft v-btn--sm" onClick={() => setS({ ...s, doctors: [...s.doctors, { id: `d${Date.now().toString(36)}`, name: '', price: 200000 }] })}><Icon name="plus" size={16} /> {t('Добавить врача')}</button>
+          <button type="button" className="v-btn v-btn--soft v-btn--sm" onClick={() => setS({ ...s, doctors: [...s.doctors, { id: `d${Date.now().toString(36)}`, name: '', title: '', titleUz: '', price: 200000 }] })}><Icon name="plus" size={16} /> {t('Добавить врача')}</button>
         </div>
       </div>
       <div className="inv-set__foot">
@@ -233,10 +235,10 @@ export function InvoicePage({ id }: { id: string | null }) {
 
   return (
     <div className="page">
-      <TopBar title={t('Счёт на оплату')} />
+      <TopBar title={t('Анализы / Счёт')} />
       <div className="page__body inv-page">
         <div className="inv-top">
-          <h1 className="q-title">{d.number ? t('Счёт № {n}', { n: invoiceNo(d.number) }) : t('Счёт на оплату')}</h1>
+          <h1 className="q-title">{d.number ? t('Счёт № {n}', { n: invoiceNo(d.number) }) : t('Анализы / Счёт')}</h1>
           <div className="inv-top__btns">
             <button type="button" className="v-btn v-btn--line" onClick={() => setSetOpen((v) => !v)} aria-expanded={setOpen}>{t('Клиника и врачи')}</button>
             <button type="button" className="v-btn v-btn--line" onClick={startNew}><Icon name="plus" size={18} /> {t('Новый счёт')}</button>
@@ -255,7 +257,7 @@ export function InvoicePage({ id }: { id: string | null }) {
                   return (
                     <button key={x.id} type="button" className={`inv-doc${it ? ' is-on' : ''}`} aria-pressed={!!it} onClick={() => toggleDoctor(x)}>
                       <span className="inv-row__box" aria-hidden="true">{it && <Icon name="check" size={13} />}</span>
-                      <span className="inv-doc__name">{x.name}</span>
+                      <span className="inv-doc__name">{x.name}{x.title && <small>{(getLang() === 'uz' && x.titleUz) || x.title}</small>}</span>
                       <span className="inv-row__price mono">{(it?.price || x.price).toLocaleString('ru-RU')}</span>
                     </button>
                   );

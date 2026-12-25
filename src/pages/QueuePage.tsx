@@ -13,13 +13,13 @@ const STATUS: Record<QueueItem['status'], string> = { WAITING: 'Ожидает',
 
 const NAV = [
   { href: '#/', label: 'Очередь', match: (h: string) => h === '' || h === '#/' || h.startsWith('#/encounter') },
-  { href: '#/invoice', label: 'Счёт', match: (h: string) => h.startsWith('#/invoice') },
+  { href: '#/invoice', label: 'Анализы / Счёт', match: (h: string) => h.startsWith('#/invoice') },
   { href: '#/cashier', label: 'Касса', match: (h: string) => h.startsWith('#/cashier') },
   { href: '#/day-hospital', label: 'Дневной стационар', match: (h: string) => h.startsWith('#/day-hospital') },
   { href: '#/portal', label: 'Личный кабинет', match: (h: string) => h.startsWith('#/portal') },
 ];
 
-/** Верхнее меню клиники: Очередь · Счёт · Касса · Дневной стационар · Личный кабинет. */
+/** Верхнее меню клиники: Очередь · Анализы / Счёт · Касса · Дневной стационар · Личный кабинет. */
 export function TopBar({ title }: { title: string }) {
   const theme = useUi((s) => s.theme);
   const hash = useHash();

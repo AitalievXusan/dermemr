@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PRICE_LIST, findPrice } from '../data/priceList';
 import {
-  DEFAULT_INVOICE_SETTINGS, LAB_GROUPS, ONE_PAGE_DENSE, cleanInvoice, cleanSettings, invName, invoicePages, invoiceTotal, isLab, itemCustom, itemFromDoctor, itemFromPrice, searchServices, sortItems,
+  DEFAULT_INVOICE_SETTINGS, LAB_GROUPS, ONE_PAGE_DENSE, cleanInvoice, cleanSettings, invName, invoicePages, invoiceTotal, isLab, itemCustom, itemFromDoctor, itemFromPrice, searchServices, sortItems, upgradeSettings, type InvoiceSettings,
 } from '../data/invoice';
 
 const patient = { fio: 'Тест', birthDate: '1990-05-12', sex: 'F', phone: '', address: '' };
@@ -16,7 +16,20 @@ describe('счёт на оплату', () => {
   });
 
   it('цены врачей по списку клиники', () => {
-    expect(DEFAULT_INVOICE_SETTINGS.doctors.map((d) => d.price)).toEqual([300000, 200000, 200000, 200000, 200000, 300000]);
+    expect(DEFAULT_INVOICE_SETTINGS.doctors.map((d) => d.price)).toEqual([300000, 200000, 200000, 200000, 200000, 300000, 200000]);
+    expect(itemFromDoctor(DEFAULT_INVOICE_SETTINGS.doctors[0]).name).toBe('Консультация: Тоиров Бобур Акбарович, доктор медицинских наук');
+    expect(itemFromDoctor(DEFAULT_INVOICE_SETTINGS.doctors[6]).name).toBe('Консультация: Самадова Ясмина, косметолог, эстетист');
+  });
+
+  it('настройки первой версии дополняются, цены и новые врачи клиники сохраняются', () => {
+    const old = { clinic: DEFAULT_INVOICE_SETTINGS.clinic, doctors: [{ id: 'toirov', name: 'Тоиров Бобур Акбарович (к.м.н.)', price: 350000 }, { id: 'dx', name: 'Другой врач', price: 1 }] } as unknown as InvoiceSettings;
+    const s = upgradeSettings(old);
+    expect(s.doctors.map((d) => [d.name, d.title, d.price])).toEqual([
+      ['Тоиров Бобур Акбарович', 'доктор медицинских наук', 350000], ['Другой врач', '', 1], ['Самадова Ясмина', 'косметолог, эстетист', 200000],
+    ]);
+    // убранный позже врач не возвращается
+    const saved = cleanSettings({ ...s, doctors: s.doctors.slice(0, 2) });
+    expect(upgradeSettings(saved).doctors).toHaveLength(2);
   });
 
   it('билирубин — одна строка на три показателя', () => {

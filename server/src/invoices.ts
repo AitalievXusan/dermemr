@@ -1,12 +1,15 @@
 import { db, saveDb } from './db';
 import { HttpError, json, readJson, route } from './http';
 import { audit, newId } from './security';
-import { cleanInvoice, cleanSettings, DEFAULT_INVOICE_SETTINGS, invoiceTotal, type Invoice, type InvoiceSettings } from '../../src/data/invoice';
+import { cleanInvoice, cleanSettings, DEFAULT_INVOICE_SETTINGS, invoiceTotal, upgradeSettings, type Invoice, type InvoiceSettings } from '../../src/data/invoice';
 
 // Счета на оплату: консультации врачей, анализы и услуги прейскуранта. Номер счёта присваивает сервер.
 
 const invoices = () => (db().invoices ??= []);
-const settings = (): InvoiceSettings => db().invoiceSettings ?? DEFAULT_INVOICE_SETTINGS;
+const settings = (): InvoiceSettings => {
+  const s = db().invoiceSettings;
+  return s ? upgradeSettings(s) : DEFAULT_INVOICE_SETTINGS;
+};
 const find = (id: string) => {
   const x = invoices().find((i) => i.id === id);
   if (!x) throw new HttpError(404, 'Счёт не найден');
