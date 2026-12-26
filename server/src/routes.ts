@@ -619,7 +619,7 @@ export function registerRoutes() {
   });
 
   route('GET', '/api/v1/patients', (_req, res) =>
-    json(res, 200, db().patients.map((p) => ({ lastVisit: lastVisitOf(p.id), id: p.id, fullName: p.fullName, cardNumber: p.cardNumber, age: formatAge(p.birthDate), birthDate: p.birthDate, sex: p.sex, phone: p.phone, address: p.address ?? '' }))),
+    json(res, 200, db().patients.map((p) => ({ lastVisit: lastVisitOf(p.id), id: p.id, fullName: p.fullName, cardNumber: p.cardNumber, age: formatAge(p.birthDate), birthDate: p.birthDate, sex: p.sex, phone: p.phone, address: p.address ?? '', ...(p.allergies.length ? { allergies: p.allergies } : {}), ...(p.isPregnantOrLactating ? { pregnant: true } : {}) }))),
   );
 }
 

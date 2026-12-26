@@ -10,6 +10,7 @@ import { attachRealtime } from './realtime';
 import { applyStoredDictionaries, registerRoutes } from './routes';
 import { registerDayHospitalRoutes } from './dayHospital';
 import { registerInvoiceRoutes } from './invoices';
+import { registerRxRoutes } from './rx';
 import { guard, registerAuthRoutes } from './auth';
 import { startPollers, channelMode } from './gateways';
 import { browserPath, closePdfEngine, warmUpPdfEngine } from './pdf';
@@ -19,6 +20,7 @@ applyStoredDictionaries();
 registerRoutes();
 registerDayHospitalRoutes();
 registerInvoiceRoutes();
+registerRxRoutes();
 registerAuthRoutes();
 
 const GUIDELINES_DIR = resolve(ROOT, 'guidelines');

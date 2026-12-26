@@ -3,6 +3,7 @@ import { addService, cartTotals, encounter, flushSave, setServiceQty, toast, ui,
 import { server, syncBilling } from '../lib/api';
 import { loadDoctors } from '../lib/doctors';
 import { draftFromVisit, resetDraft } from '../lib/invoiceDraft';
+import { resetRx, rxDirty, rxFromVisit } from '../lib/rxDraft';
 import { navigate } from '../lib/router';
 import { rxDrugs } from '../lib/documents';
 import { searchPrice } from '../data/priceList';
@@ -50,6 +51,14 @@ export function SummaryStep({ onDayHospital }: { onDayHospital?: () => void }) {
     await flushSave().catch(() => undefined);
     resetDraft(draftFromVisit(encounter.get(), await loadDoctors()));
     navigate('/invoice');
+  };
+
+  // план лечения сразу становится листом на бланке клиники: препараты, уход, рекомендации, дата контроля
+  const toRx = async () => {
+    if (rxDirty() && !window.confirm(tr('В «Быстрых назначениях» есть незаконченный лист. Очистить его?'))) return;
+    await flushSave().catch(() => undefined);
+    resetRx(rxFromVisit(encounter.get()));
+    navigate('/rx');
   };
 
   const finish = async () => {
@@ -133,6 +142,9 @@ export function SummaryStep({ onDayHospital }: { onDayHospital?: () => void }) {
         {billing.status === 'UPDATED_AFTER_SEND' && <p className="v-note v-note--warn">{tr('Счёт изменён после передачи — нажмите кнопку, чтобы обновить кассу.')}</p>}
         {server.online && (
           <button type="button" className="v-btn v-btn--line v-btn--lg v-btn--block" onClick={() => void toInvoice()}><Icon name="receipt" size={18} /> {tr('Счёт на оплату с анализами')}</button>
+        )}
+        {server.online && nDrugs > 0 && (
+          <button type="button" className="v-btn v-btn--line v-btn--lg v-btn--block" onClick={() => void toRx()}><Icon name="fileText" size={18} /> {tr('Лист назначений на бланке')}</button>
         )}
         {onDayHospital && (
           <>

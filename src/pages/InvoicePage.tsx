@@ -6,7 +6,8 @@ import { draft, resetDraft } from '../lib/invoiceDraft';
 import { setDoctors } from '../lib/doctors';
 import { dateRu } from '../lib/format';
 import { getLang, money, useT } from '../lib/i18n';
-import { Field, Segmented, Stepper } from '../components/ui/controls';
+import { Field, Stepper } from '../components/ui/controls';
+import { PatientFields } from '../components/PatientFields';
 import { Icon } from '../components/ui/Icon';
 import { noteText } from '../components/ui/Price';
 import { toast } from '../state';
@@ -44,60 +45,6 @@ function MoneyInput({ value, onChange, label, autoFocus }: { value: number; onCh
       onFocus={(e) => e.target.select()}
       onChange={(e) => onChange(Math.min(Number(e.target.value.replace(/\D/g, '')) || 0, 1_000_000_000))}
     />
-  );
-}
-
-function PatientBlock({ patients }: { patients: PatientBrief[] }) {
-  const t = useT();
-  const p = useStore(draft, (s) => s.patient);
-  const [open, setOpen] = useState(false);
-  const [hi, setHi] = useState(0);
-  const q = p.fio.trim().toLowerCase();
-  const found = open && q.length > 1 && !p.id
-    ? patients.filter((x) => q.split(/\s+/).every((w) => x.fullName.toLowerCase().includes(w))).slice(0, 6)
-    : [];
-  const choose = (x: PatientBrief) => {
-    patch({ id: x.id, fio: x.fullName, birthDate: x.birthDate ?? '', sex: x.sex ?? '', phone: x.phone ?? '', address: x.address ?? '' });
-    setOpen(false);
-  };
-  return (
-    <section className="panel inv-block">
-      <h2 className="inv-h">{t('Пациент')}</h2>
-      <div className="inv-pat">
-        <div className="inv-pat__fio">
-          <Field label={t('ФИО')}>
-            <input
-              className="input" value={p.fio} placeholder={t('Начните вводить фамилию')} autoComplete="off"
-              role="combobox" aria-expanded={found.length > 0} aria-controls="inv-pat-list"
-              onChange={(e) => { patch({ fio: e.target.value, id: undefined }); setOpen(true); setHi(0); }}
-              onFocus={() => setOpen(true)}
-              onBlur={() => setTimeout(() => setOpen(false), 150)}
-              onKeyDown={(e) => {
-                if (!found.length) return;
-                if (e.key === 'ArrowDown') { e.preventDefault(); setHi((hi + 1) % found.length); }
-                if (e.key === 'ArrowUp') { e.preventDefault(); setHi((hi + found.length - 1) % found.length); }
-                if (e.key === 'Enter') { e.preventDefault(); choose(found[hi]); }
-                if (e.key === 'Escape') setOpen(false);
-              }}
-            />
-          </Field>
-          {found.length > 0 && (
-            <ul className="inv-sugg" id="inv-pat-list" role="listbox">
-              {found.map((x, i) => (
-                <li key={x.id} role="option" aria-selected={i === hi} className={i === hi ? 'is-hi' : ''} onMouseDown={(e) => { e.preventDefault(); choose(x); }} onMouseEnter={() => setHi(i)}>
-                  <span>{x.fullName}</span>
-                  <span className="muted">{[x.birthDate && dateRu(x.birthDate), x.phone].filter(Boolean).join(' · ')}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <Field label={t('Дата рождения')}><input className="input" type="date" value={p.birthDate} onChange={(e) => patch({ birthDate: e.target.value })} /></Field>
-        <Field label={t('Пол')}><Segmented size="sm" options={[{ value: 'F', label: t('Ж') }, { value: 'M', label: t('М') }]} value={p.sex as 'F' | 'M'} onChange={(v) => patch({ sex: v })} /></Field>
-        <Field label={t('Телефон')}><input className="input mono" inputMode="tel" value={p.phone} placeholder="+998" onChange={(e) => patch({ phone: e.target.value })} onBlur={() => patch({ phone: normalizePhone(p.phone) })} /></Field>
-        <div className="inv-pat__addr"><Field label={t('Адрес')}><input className="input" value={p.address} placeholder={t('Город, район, улица, дом')} onChange={(e) => patch({ address: e.target.value })} /></Field></div>
-      </div>
-    </section>
   );
 }
 
@@ -242,7 +189,10 @@ export function InvoicePage({ id }: { id: string | null }) {
         {setOpen && <SettingsPanel value={settings} onSaved={(x) => { setSettings(x); setDoctors(x.doctors); }} onClose={() => setSetOpen(false)} />}
         <div className="inv-grid">
           <div className="inv-main">
-            <PatientBlock patients={patients} />
+            <section className="panel inv-block">
+              <h2 className="inv-h">{t('Пациент')}</h2>
+              <PatientFields value={d.patient} patients={patients} onChange={patch} />
+            </section>
 
             <section className="panel inv-block">
               <h2 className="inv-h">{t('Консультация врача')}</h2>

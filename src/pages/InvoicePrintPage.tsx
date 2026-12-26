@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { getInvoice } from '../lib/api';
+import { getInvoice, peekInvoice, type ApiError } from '../lib/api';
 import { invoiceNo, invoicePages, type Invoice } from '../data/invoice';
 import { Icon } from '../components/ui/Icon';
+import { phoneText } from '../lib/phone';
 
 // Печатный счёт A4 (книжная) в стиле бланка клиники: шапка с логотипом, данные пациента, услуги, итог, контакты.
 
@@ -22,7 +23,7 @@ const ddmmyyyy = (iso: string) => (iso ? iso.split('-').reverse().join('.') : ''
 const num = (n: number) => n.toLocaleString('ru-RU');
 
 export function InvoicePrintPage({ id, lang }: { id: string; lang: 'ru' | 'uz' }) {
-  const [inv, setInv] = useState<Invoice | null>(null);
+  const [inv, setInv] = useState<Invoice | null>(() => peekInvoice(id));
   const [error, setError] = useState('');
   const [tight, setTight] = useState(0);
   const wrap = useRef<HTMLDivElement>(null);
@@ -40,7 +41,8 @@ export function InvoicePrintPage({ id, lang }: { id: string; lang: 'ru' | 'uz' }
   });
 
   useEffect(() => {
-    getInvoice(id).then(setInv).catch((e) => setError((e as Error).message));
+    // счёт уже на экране — обрыв связи его не закрывает, удалённый на другом компьютере счёт закрывается
+    getInvoice(id).then(setInv).catch((e: ApiError) => { if (!peekInvoice(id) || e.status === 404) setError(e.message); });
   }, [id]);
 
   // Листы стационара печатаются в альбомной ориентации, счёт — в книжной: правило действует, пока открыт счёт
@@ -92,7 +94,7 @@ export function InvoicePrintPage({ id, lang }: { id: string; lang: 'ru' | 'uz' }
               {field(t.birth, ddmmyyyy(p.birthDate))}
               {field(t.sex, p.sex ? t[p.sex] : '')}
               {field(t.date, ddmmyyyy(inv.date))}
-              {field(t.phone, p.phone)}
+              {field(t.phone, phoneText(p.phone))}
               {field(t.address, p.address, 'w2')}
             </section>
             <table className="invp__table">

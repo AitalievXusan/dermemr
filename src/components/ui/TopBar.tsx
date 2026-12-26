@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 
 const NAV = [
   { href: '#/', label: 'Очередь', match: (h: string) => h === '' || h === '#/' || h.startsWith('#/encounter') },
+  { href: '#/rx', label: 'Быстрые назначения', match: (h: string) => h.startsWith('#/rx') },
   { href: '#/invoice', label: 'Анализы / Счёт', match: (h: string) => h.startsWith('#/invoice') },
   { href: '#/cashier', label: 'Касса', match: (h: string) => h.startsWith('#/cashier') },
   { href: '#/day-hospital', label: 'Дневной стационар', match: (h: string) => h.startsWith('#/day-hospital') },

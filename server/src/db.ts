@@ -7,6 +7,7 @@ import type {
 } from '../../src/types';
 import type { DayCourse } from '../../src/data/dayHospital';
 import type { Invoice, InvoiceSettings } from '../../src/data/invoice';
+import type { RxSheet, RxTemplate } from '../../src/data/rx';
 
 // Встроенное JSON-хранилище для локального запуска (одна клиника, один компьютер).
 // Структура повторяет таблицы SPEC §2.1; для продакшена — server/db/schema.sql (PostgreSQL).
@@ -108,6 +109,10 @@ export interface DbShape {
   invoices?: Invoice[];
   invoiceSeq?: number;
   invoiceSettings?: InvoiceSettings;
+  /** Листы быстрых назначений и свои шаблоны врачей. */
+  rxSheets?: RxSheet[];
+  rxSeq?: number;
+  rxTemplates?: RxTemplate[];
   /** Облачный режим: журнал событий для опроса вместо WebSocket. */
   events?: { seq: number; room: string; type: string; payload: unknown; at: number }[];
 }

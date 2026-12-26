@@ -1,6 +1,7 @@
 // Клиент API (SPEC §3). Если сервер недоступен (например, запущен только `vite`),
 // приложение работает в демо-режиме на локальных данных — с теми же сценариями.
 import type { Invoice, InvoiceDoctor, InvoiceInput, InvoiceSettings } from '../data/invoice';
+import { RX_DRAFT, type RxBrief, type RxHome, type RxInput, type RxSheet, type RxTemplate } from '../data/rx';
 import type { Channel, DeliveryStatus, EncounterState, GeneratedDoc, Patient } from '../types';
 import type { CdssAlert } from './cdss';
 import { checkDrug } from './cdss';
@@ -26,13 +27,22 @@ export class ApiError extends Error {
   constructor(public status: number, message: string, public data?: Record<string, unknown>) { super(message); }
 }
 
-async function req<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+/**
+ * Облачная версия: сервер работает в нескольких экземплярах, и каждый пару секунд отдаёт уже прочитанную копию базы.
+ * После своей записи передаём её версию — другой экземпляр перечитает базу, и врач сразу видит то, что сохранил.
+ */
+let wrote: { version: string; at: number } | null = null;
+
+async function req<T>(method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
   const isBlob = body instanceof Blob;
+  const headers = { ...extra, ...(method === 'GET' && wrote && Date.now() - wrote.at < 10000 ? { 'X-Db-Version': wrote.version } : {}) };
   const res = await fetch(path, {
     method,
     headers: { ...(body !== undefined && !isBlob ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: body === undefined ? undefined : isBlob ? body : JSON.stringify(body),
   });
+  const version = res.headers.get('X-Db-Version');
+  if (version) wrote = { version, at: Date.now() };
   const text = await res.text();
   const data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
   // сессия истекла — перезагрузка покажет экран входа
@@ -84,6 +94,7 @@ export async function login(password: string): Promise<void> {
 
 export async function logout(): Promise<void> {
   await req('POST', '/api/v1/auth/logout').catch(() => undefined);
+  try { sessionStorage.removeItem(RX_DRAFT); } catch { /* ignore */ }
   location.reload();
 }
 
@@ -102,22 +113,56 @@ export interface QueueItem {
 export const fetchQueue = () => req<QueueItem[]>('GET', '/api/v1/encounters');
 export interface PatientBrief {
   id: string; fullName: string; cardNumber: string; age: string; birthDate?: string; sex?: 'F' | 'M'; phone?: string; address?: string;
+  /** Аллергии и беременность из карты: для предупреждений в листе назначений. */
+  allergies?: string[]; pregnant?: boolean;
   lastVisit?: { encounterId: string; status: EncounterState['status']; date: string; diagnosis: string } | null;
 }
 export const fetchPatients = () => req<PatientBrief[]>('GET', '/api/v1/patients');
 
+/**
+ * Последний открытый документ: печать показывается сразу, без ожидания. Через четверть минуты он сверяется с сервером —
+ * его могли поправить на другом компьютере.
+ */
+function lastOpened<T extends { id: string }>() {
+  let x: T | null = null;
+  let at = 0;
+  const peek = (id: string) => (x?.id === id ? x : null);
+  return {
+    peek,
+    fresh: (id: string) => (Date.now() - at < 15000 ? peek(id) : null),
+    keep: (y: T) => { x = y; at = Date.now(); return y; },
+    drop: (id: string) => { if (x?.id === id) x = null; },
+  };
+}
+
 // ---------- счета на оплату ----------
-let lastInvoice: Invoice | null = null; // только что сохранённый счёт: печать открывается сразу, без повторного запроса
-const keep = (i: Invoice) => { lastInvoice = i; return i; };
+const invoice = lastOpened<Invoice>();
+export const peekInvoice = invoice.peek;
 export const fetchInvoices = () => req<{ settings: InvoiceSettings; invoices: Invoice[] }>('GET', '/api/v1/invoices');
-export const getInvoice = async (id: string) => (lastInvoice?.id === id ? lastInvoice : req<Invoice>('GET', `/api/v1/invoices/${encodeURIComponent(id)}`));
+export const getInvoice = async (id: string) => invoice.fresh(id) ?? invoice.keep(await req<Invoice>('GET', `/api/v1/invoices/${encodeURIComponent(id)}`));
 export const saveInvoice = async (id: string | null, body: InvoiceInput) =>
-  keep(await (id ? req<Invoice>('PUT', `/api/v1/invoices/${encodeURIComponent(id)}`, body) : req<Invoice>('POST', '/api/v1/invoices', body)));
+  invoice.keep(await (id ? req<Invoice>('PUT', `/api/v1/invoices/${encodeURIComponent(id)}`, body) : req<Invoice>('POST', '/api/v1/invoices', body)));
 export const deleteInvoice = async (id: string) => {
   await req('DELETE', `/api/v1/invoices/${encodeURIComponent(id)}`);
-  if (lastInvoice?.id === id) lastInvoice = null;
+  invoice.drop(id);
 };
 export const saveInvoiceSettings = (s: InvoiceSettings) => req<InvoiceSettings>('PUT', '/api/v1/invoice-settings', s);
+
+// ---------- быстрые назначения ----------
+const sheet = lastOpened<RxSheet>();
+export const peekRxSheet = sheet.peek;
+export const fetchRxHome = () => req<RxHome>('GET', '/api/v1/rx-sheets');
+/** Прошлые листы пациента из базы — новые первыми. */
+export const fetchRxOf = async (patientId: string): Promise<RxBrief[]> => (await req<RxHome>('GET', `/api/v1/rx-sheets?patient=${encodeURIComponent(patientId)}`)).sheets;
+export const getRxSheet = async (id: string) => sheet.fresh(id) ?? sheet.keep(await req<RxSheet>('GET', `/api/v1/rx-sheets/${encodeURIComponent(id)}`));
+export const saveRxSheet = async (id: string | null, body: RxInput) =>
+  sheet.keep(await (id ? req<RxSheet>('PUT', `/api/v1/rx-sheets/${encodeURIComponent(id)}`, body) : req<RxSheet>('POST', '/api/v1/rx-sheets', body)));
+export const deleteRxSheet = async (id: string) => {
+  await req('DELETE', `/api/v1/rx-sheets/${encodeURIComponent(id)}`);
+  sheet.drop(id);
+};
+export const saveRxTemplate = (b: Omit<RxTemplate, 'id' | 'savedAt'>) => req<RxTemplate>('POST', '/api/v1/rx-templates', b);
+export const deleteRxTemplate = (id: string) => req('DELETE', `/api/v1/rx-templates/${encodeURIComponent(id)}`);
 
 export const createPatient = (p: Partial<Patient>) => req<{ patientId: string; encounterId: string }>('POST', '/api/v1/patients', p);
 /** Повторный приём пациента из базы. Если он уже в очереди — вернётся его открытый визит. */

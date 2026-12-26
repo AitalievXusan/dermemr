@@ -11,6 +11,8 @@ import { DayCoursePage } from './pages/DayCoursePage';
 import { DayPrintPage } from './pages/DayPrintPage';
 import { InvoicePage } from './pages/InvoicePage';
 import { InvoicePrintPage } from './pages/InvoicePrintPage';
+import { RxPage } from './pages/RxPage';
+import { RxPrintPage } from './pages/RxPrintPage';
 import { LoginPage } from './pages/LoginPage';
 
 const DAY_ROUTES = ['dayHospital', 'dayCourse', 'dayPrint'];
@@ -31,6 +33,8 @@ export function App() {
       {effective.name === 'dayPrint' && <DayPrintPage id={effective.id} lang={effective.lang} />}
       {effective.name === 'invoice' && <InvoicePage id={effective.id} />}
       {effective.name === 'invoicePrint' && <InvoicePrintPage id={effective.id} lang={effective.lang} />}
+      {effective.name === 'rx' && <RxPage id={effective.id} />}
+      {effective.name === 'rxPrint' && <RxPrintPage id={effective.id} lang={effective.lang} />}
       {effective.name === 'cashier' && <CashierPage />}
       {effective.name === 'portal' && <PortalPage patientId={effective.patientId} />}
       <Toasts />

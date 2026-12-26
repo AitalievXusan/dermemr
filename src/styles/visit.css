@@ -389,20 +389,21 @@ button.q-row__name:hover { text-decoration: underline; text-decoration-thickness
 
 /* ---------- узкие экраны ---------- */
 @media (max-width: 1460px) { .v-top__hist > span { display: none; } .bar-btn--text.v-top__hist { padding: 0 10px; } }
+/* верхнее меню: шесть разделов; на узком экране сначала меньше отступы, потом меню второй строкой */
+@media (max-width: 1440px) { .topbar { gap: 8px; } .topbar__brand { margin-right: 8px; } .topbar__nav a { padding: 0 12px; } }
+@media (max-width: 1340px) { .topbar { padding: 0 20px; } .topbar__nav a { padding: 0 10px; } .topbar .langsw button { font-size: 0; gap: 0; padding: 0 8px; } }
+@media (max-width: 1220px) {
+  .topbar { flex-wrap: wrap; }
+  .topbar__brand { min-height: 52px; }
+  .topbar__nav { order: 5; flex-basis: 100%; overflow-x: auto; margin: 0 -20px; padding: 0 9px; border-top: 1px solid var(--bar-raised); }
+  .topbar__nav a { min-height: 44px; }
+}
 @media (max-width: 1240px) {
-  .topbar { padding: 0 20px; }
-  .topbar__brand { margin-right: 8px; }
-  .topbar__nav a { padding: 0 11px; }
-  .topbar .langsw button { font-size: 0; gap: 0; padding: 0 8px; }
   .v-top { padding-right: 20px; }
   .v-top__back { padding: 0 14px 0 20px; }
   .v-top__back span { display: none; }
 }
 @media (max-width: 1080px) {
-  .topbar { flex-wrap: wrap; }
-  .topbar__brand { min-height: 52px; }
-  .topbar__nav { order: 5; flex-basis: 100%; overflow-x: auto; margin: 0 -20px; padding: 0 9px; border-top: 1px solid var(--bar-raised); }
-  .topbar__nav a { min-height: 44px; }
   .v-top { flex-wrap: wrap; row-gap: 0; }
   .v-top__who { flex: 1 1 0; max-width: none; }
   .v-top__name, .v-top__meta { white-space: normal; }

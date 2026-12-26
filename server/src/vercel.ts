@@ -14,12 +14,14 @@ import { dispatch, json, readBody, type Req } from './http';
 import { applyStoredDictionaries, registerRoutes } from './routes';
 import { registerDayHospitalRoutes } from './dayHospital';
 import { registerInvoiceRoutes } from './invoices';
+import { registerRxRoutes } from './rx';
 import { guard, registerAuthRoutes } from './auth';
 import { setFileStore, type FileKind } from './storage';
 
 registerRoutes();
 registerDayHospitalRoutes();
 registerInvoiceRoutes();
+registerRxRoutes();
 registerAuthRoutes();
 
 const DB_PATH = 'db/db.json';
@@ -78,8 +80,9 @@ async function remoteEtag(): Promise<string> {
   }
 }
 
-async function loadRemote(readOnly: boolean): Promise<{ json: string; etag: string; fromTtl?: boolean }> {
-  if (readOnly && cache && Date.now() - cache.checkedAt < READ_TTL_MS) return { ...cache, fromTtl: true };
+// want — версия, которую этот браузер только что записал (заголовок X-Db-Version): копия постарше ему не подходит
+async function loadRemote(readOnly: boolean, want: string): Promise<{ json: string; etag: string; fromTtl?: boolean }> {
+  if (readOnly && cache && (!want || want === cache.etag) && Date.now() - cache.checkedAt < READ_TTL_MS) return { ...cache, fromTtl: true };
   const etag = await remoteEtag();
   if (cache && cache.etag === etag) {
     cache.checkedAt = Date.now();
@@ -147,9 +150,10 @@ async function handle(raw: IncomingMessage, out: ServerResponse, body: Buffer, u
     return res.flushTo(out);
   }
   const readOnly = raw.method === 'GET' || raw.method === 'HEAD';
+  const want = String(raw.headers['x-db-version'] ?? '');
   for (let attempt = 0; attempt < 8; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, 50 + Math.random() * 150 * attempt));
-    const remote = await loadRemote(readOnly && attempt === 0);
+    const remote = await loadRemote(readOnly && attempt === 0, want);
     const data = JSON.parse(remote.json) as DbShape;
     const ctx: RequestContext = {
       data,
@@ -181,6 +185,7 @@ async function handle(raw: IncomingMessage, out: ServerResponse, body: Buffer, u
     if (ctx.dirty) {
       try {
         await saveRemote(data, remote.etag);
+        if (cache) res.setHeader('X-Db-Version', cache.etag);
       } catch (e) {
         if (isPrecondition(e)) { // базу только что изменил другой компьютер — повторяем
           console.warn('[db] версия изменилась, повтор', attempt + 1, url.pathname);

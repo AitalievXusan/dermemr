@@ -780,7 +780,7 @@ a.btn { text-decoration: none; color: inherit; }
 .inv-pat { display: grid; grid-template-columns: minmax(0, 2.2fr) 160px 110px minmax(150px, 1fr); gap: 12px; align-items: end; }
 .inv-pat__fio { position: relative; }
 .inv-pat__addr { grid-column: 1 / -1; }
-.inv-pat .seg { height: 40px; }
+.inv-pat .seg { height: 42px; }
 .inv-pat .seg__btn { font-size: 15px; }
 .inv-sugg { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg-surface-primary); box-shadow: var(--shadow-pop); }
 .inv-sugg li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 9px 10px; border-radius: var(--radius); cursor: pointer; }

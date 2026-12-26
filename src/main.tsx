@@ -7,6 +7,7 @@ import { getLang } from './lib/i18n';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/visit.css';
+import './styles/rx.css';
 import './styles/phone.css';
 
 document.documentElement.dataset.theme = ui.get().theme;
